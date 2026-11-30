@@ -83,6 +83,10 @@
               "src/favicon.ico",
               "src/assets"
             ],
+            "codeCoverageExclude": [
+              "**/*.spec.ts",
+              "**/*.test.ts"
+            ],
             "styles": [
               "src/styles.css"
             ],

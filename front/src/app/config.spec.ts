@@ -5,8 +5,12 @@ describe('API_BASE_URL', () => {
   it('should use localhost in development mode', () => {
     if (isDevMode()) {
       expect(API_BASE_URL).toBe('http://localhost:8080');
-    } else {
-      expect(API_BASE_URL).toBe('');
     }
   });
+
+  it('should not use localhost in production mode', () => {
+    if (!isDevMode()) {
+      expect(API_BASE_URL).toBe('');
+    }
+  })
 });
