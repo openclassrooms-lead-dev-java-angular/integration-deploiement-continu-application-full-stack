@@ -5,12 +5,14 @@ FROM node:20-bookworm-slim
 
 WORKDIR /app
 
-COPY package*.json ./
+USER node
+
+COPY --chown=node:node package*.json ./
 RUN npm ci --ignore-scripts
 
-COPY angular.json ./
-COPY tsconfig*.json ./
-COPY src ./src
+COPY --chown=node:node angular.json ./
+COPY --chown=node:node tsconfig*.json ./
+COPY --chown=node:node src ./src
 
 EXPOSE 4200
 
