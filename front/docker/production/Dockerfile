@@ -10,7 +10,10 @@ COPY package*.json .
 RUN npm ci --ignore-scripts
 
 # Copy project
-COPY . .
+COPY angular.json ./
+COPY tsconfig*.json ./
+COPY src ./src
+
 RUN ./node_modules/.bin/ng build --configuration production
 
 

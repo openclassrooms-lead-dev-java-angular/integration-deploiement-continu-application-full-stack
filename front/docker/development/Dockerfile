@@ -8,7 +8,9 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm ci --ignore-scripts
 
-COPY . .
+COPY angular.json ./
+COPY tsconfig*.json ./
+COPY src ./src
 
 EXPOSE 4200
 
