@@ -1,8 +1,27 @@
+
+# Dependencies
 node_modules
+
+# Build outputs
 dist
-.angular
-.git
-.vscode
-.idea
 coverage
-npm-debug.log
+
+# Git
+.git
+.gitignore
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# IDE
+.idea
+.vscode
+
+# Logs
+*.log
+
+# OS files
+.DS_Store
+Thumbs.db
