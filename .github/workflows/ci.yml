@@ -212,7 +212,7 @@ jobs:
     steps:
       # 1. Checkout
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 // V4
 
       # 2. Docker Buildx
       - name: Set up Docker Buildx
@@ -260,7 +260,7 @@ jobs:
 
       # 7. Build and push backend image
       - name: Build and push backend image
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8
         with:
           context: ./back
           file: ./back/docker/production/Dockerfile
