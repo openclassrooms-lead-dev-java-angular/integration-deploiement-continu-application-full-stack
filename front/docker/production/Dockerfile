@@ -7,11 +7,11 @@ WORKDIR /src
 
 # Dependencies installation
 COPY package*.json .
-RUN npm ci
+RUN npm ci --ignore-scripts
 
 # Copy project
 COPY . .
-RUN npx @angular/cli build --optimization
+RUN ./node_modules/.bin/ng build --configuration production
 
 
 # ==================================================
