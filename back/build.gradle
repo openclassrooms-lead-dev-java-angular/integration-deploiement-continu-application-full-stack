@@ -18,6 +18,10 @@ java {
 	sourceCompatibility = '17'
 }
 
+tasks.named('bootJar') {
+	archiveFileName = 'microcrm.jar'
+}
+
 repositories {
 	mavenCentral()
 }
