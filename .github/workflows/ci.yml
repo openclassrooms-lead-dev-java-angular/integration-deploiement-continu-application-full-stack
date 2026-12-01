@@ -291,7 +291,9 @@ jobs:
           file: ./front/docker/production/Dockerfile
           push: true
           tags: ${{ steps.meta-front.outputs.tags }}
-          labels: ${{ steps.meta-front.outputs.labels }}
+          labels: |
+            ${{ steps.meta-front.outputs.labels }}
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -315,6 +317,8 @@ jobs:
           file: ./back/docker/production/Dockerfile
           push: true
           tags: ${{ steps.meta-back.outputs.tags }}
-          labels: ${{ steps.meta-back.outputs.labels }}
+          labels: |
+            ${{ steps.meta-back.outputs.labels }}
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
