@@ -4,9 +4,12 @@
 
 # MicroCRM (P7 - Développeur Full-Stack - Java et Angular - Mettez en œuvre l'intégration et le déploiement continu d'une application Full-Stack)
 
-MicroCRM est une application de démonstration basique ayant pour être objectif de servir de socle pour le module "P7 - Développeur Full-Stack".
+MicroCRM est une application de démonstration basique ayant pour être objectif de servir de socle pour le module "P7 -
+Développeur Full-Stack".
 
-L'application MicroCRM est une implémentation simplifiée d'un ["CRM" (Customer Relationship Management)](https://fr.wikipedia.org/wiki/Gestion_de_la_relation_client). Les fonctionnalités sont limitées à la création, édition et la visualisations des individus liés à des organisations.
+L'application MicroCRM est une implémentation simplifiée d'
+un ["CRM" (Customer Relationship Management)](https://fr.wikipedia.org/wiki/Gestion_de_la_relation_client). Les
+fonctionnalités sont limitées à la création, édition et la visualisations des individus liés à des organisations.
 
 ![Page d'accueil](screenshots/screenshot_1.png)
 ![Édition de la fiche d'un individu](screenshots/screenshot_2.png)
@@ -106,50 +109,115 @@ cd back
 ./gradlew test
 ```
 
-### Images Docker
+### Images Docker et orchestration avec Docker Compose
 
-#### Client
+L'application MicroCRM est conteneurisée à l'aide de deux images Docker distinctes :
 
-##### Construire l'image
+- Frontend : application Angular servie par Caddy.
+- Backend : API Spring Boot exécutée avec Java 17.
 
-```shell
-docker build --target front -t orion-microcrm-front:latest .
-```
+L'orchestration des deux services est assurée par Docker Compose. Le frontend communique avec le backend via un réseau
+Docker privé. Les requêtes API sont transmises par Caddy grâce à un reverse proxy.
 
-##### Exécuter l'image
+#### Prérequis
 
-```shell
-docker run -it --rm -p 80:80 -p 443:443 orion-microcrm-front:latest
-```
+Docker installé.
 
-L'application sera disponible sur https://localhost.
+Docker Compose v2 disponible.
 
-#### Serveur
+Docker Desktop démarré si l'environnement utilisé est Windows ou macOS.
 
-##### Construire l'image
+#### Architecture
 
-```shell
-docker build --target back -t orion-microcrm-back:latest .
-```
+L'application utilise deux conteneurs :
 
-##### Exécuter l'image
+| Service        | Technologie            | Port                             | 
+|----------------|------------------------|----------------------------------|
+| microcrm-front | Angular + Caddy        | 80 (hôte)                        |
+| microcrm-back  | Spring Boot + Java 17  | 8080 (interne au réseau Docker)  |
 
-```shell
-docker run -it --rm -p 8080:8080 orion-microcrm-back:latest
-```
+Le backend n'expose pas directement son port sur la machine hôte. Les appels API passent par le frontend et le reverse
+proxy Caddy.
 
-L'API sera disponible sur http://localhost:8080.
+#### Developpement mode
 
-#### Tout en un
+##### Construire et executer l'image
 
-```shell
-docker build --target standalone -t orion-microcrm-standalone:latest .
-```
-
-##### Exécuter l'image
+Depuis la racine du dépôt, exécuter :
 
 ```shell
-docker run -it --rm -p 8080:8080 -p 80:80 -p 443:443 orion-microcrm-standalone:latest
+docker compose up -d --build
 ```
 
-L'application sera disponible sur https://localhost et l'API sur http://localhost:8080.
+Cette commande :
+- Construit l'image Docker du frontend. 
+- Construit l'image Docker du backend. 
+- Crée les conteneurs nécessaires. 
+- Configure le réseau privé entre les deux services. 
+- Démarre les conteneurs en arrière-plan.
+
+#### Accéder à l'application
+
+Une fois les conteneurs démarrés, l'application est accessible à l'adresse :
+[http://localhost](http://localhost)
+
+Le frontend est servi par Caddy sur le port 80. Les requêtes API sont automatiquement redirigées vers le backend Spring Boot sur le réseau Docker interne.
+
+##### Consulter les logs
+
+Pour consulter les logs des deux services :
+````shell
+docker compose logs -f
+````
+
+Pour consulter uniquement les logs du frontend :
+
+````shell
+docker compose logs -f microcrm-front
+````
+
+Pour consulter uniquement les logs du backend :
+
+````shell
+docker compose logs -f microcrm-back
+````
+
+##### Vérifier l'état des conteneurs
+
+````shell
+docker compose ps
+````
+
+Cette commande permet de vérifier que les deux services sont démarrés.
+
+##### Arrêter l'application
+
+````shell
+docker compose down
+````
+
+Cette commande arrête et supprime les conteneurs ainsi que le réseau créé par Docker Compose.
+
+Les images Docker ne sont pas supprimées.
+
+##### Reconstruire les images
+
+Pour reconstruire les images après une modification du code ou de la configuration :
+
+````shell
+docker compose build --no-cache
+docker compose up -d
+````
+
+##### Utiliser les images publiées sur GHCR
+
+Les images frontend et backend sont également publiées automatiquement dans GitHub Container Registry (GHCR) par le pipeline CI/CD.
+
+Pour récupérer les images publiées, il est possible d'utiliser :
+
+````shell
+docker compose pull
+docker compose up -d
+````
+
+Cette commande suppose que le fichier Docker Compose référence les images GHCR et les tags souhaités. Pour un registre privé, une authentification préalable est nécessaire.
