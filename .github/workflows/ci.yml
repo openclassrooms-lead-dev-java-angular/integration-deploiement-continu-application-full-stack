@@ -24,7 +24,6 @@ on:
 
 permissions:
   contents: read
-  packages: write
 
 concurrency:
   group: microcrm-ci-${{ github.workflow }}-${{ github.ref }}
