@@ -24,7 +24,7 @@ WORKDIR /app
 
 # Compiled JAR copy
 COPY --from=build --chown=10001:10001 \
-    /src/build/libs/microcrm-0.0.1-SNAPSHOT.jar \
+    /src/build/libs/microcrm.jar \
     /app/app.jar
 
 # Execution without root privileges
