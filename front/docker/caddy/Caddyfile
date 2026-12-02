@@ -19,4 +19,9 @@ http://:80 {
       try_files {path} /index.html
       file_server
   }
+
+  log {
+      output stdout
+      format json
+  }
 }
