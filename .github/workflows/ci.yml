@@ -1,0 +1,384 @@
+name: MicroCRM - CI
+
+on:
+  push:
+    branches:
+      - main
+      - develop
+      - preprod
+
+  pull_request:
+    branches:
+      - main
+      - develop
+      - preprod
+
+  schedule:
+    # Runs daily at 02:00 UTC
+    - cron: "0 2 * * *"
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: microcrm-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # ==========================================
+  # JOB 1 : BUILD AND TESTS
+  # ==========================================
+  test:
+    name: Build and tests
+    runs-on: ubuntu-latest
+
+    steps:
+      # 1. Checkout
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      # 2. Java 17
+      - name: Set up Java 17
+        uses: ./.github/actions/setup-java
+
+      # 3. Gradle
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@af1da67850ed9a4cedd57bfd976089dd991e2582 # v4.0.0
+
+      # 4. Backend tests and JaCoCo
+      - name: Build backend and generate JaCoCo report
+        working-directory: back
+        run: |
+          chmod +x ./gradlew
+          ./gradlew clean build jacocoTestReport --no-daemon
+
+      # 5. Verify backend JaCoCo report
+      - name: Verify JaCoCo report
+        shell: bash
+        run: |
+          echo "=== Backend JaCoCo report ==="
+          ls -lah back/build/reports/jacoco/test/
+          test -f back/build/reports/jacoco/test/jacocoTestReport.xml
+          echo "JaCoCo XML report successfully generated."
+
+      # 6. Node.js
+      - name: Set up Node.js
+        uses: ./.github/actions/setup-node
+
+      # 7. Frontend dependencies
+      - name: Install frontend dependencies
+        working-directory: front
+        run: npm ci --ignore-scripts
+
+      # 8. Angular build
+      - name: Build frontend
+        working-directory: front
+        run: ./node_modules/.bin/ng build --optimization
+
+      # 9. Angular tests and LCOV
+      - name: Run frontend tests with coverage
+        working-directory: front
+        run: ./node_modules/.bin/ng test --watch=false --browsers=ChromeHeadless --code-coverage
+
+      # 10. Verify frontend LCOV report
+      - name: Verify LCOV report
+        shell: bash
+        run: |
+          echo "=== Frontend LCOV report ==="
+          ls -lah front/coverage/microcrm/
+          test -f front/coverage/microcrm/lcov.info
+          echo "LCOV report successfully generated."
+
+      # 11. Verify all coverage reports
+      - name: Verify coverage reports
+        shell: bash
+        run: |
+          echo "=== Coverage reports ==="
+
+          test -f back/build/reports/jacoco/test/jacocoTestReport.xml
+          test -f front/coverage/microcrm/lcov.info
+
+          echo "All coverage reports are available."
+
+      # 12. Upload coverage reports
+      - name: Upload coverage reports
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: coverage-reports
+          path: |
+            back/build/reports/jacoco/test/jacocoTestReport.xml
+            front/coverage/microcrm/lcov.info
+          if-no-files-found: error
+          retention-days: 1
+
+  # ==========================================
+  # JOB 2 : SONARQUBE CLOUD
+  # ==========================================
+  sonarqube:
+    name: SonarQube Cloud analysis
+    needs: test
+    runs-on: ubuntu-latest
+
+    steps:
+      # 1. Checkout
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # 2. Java 17
+      - name: Set up Java 17
+        uses: ./.github/actions/setup-java
+
+      # 3. Gradle
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@af1da67850ed9a4cedd57bfd976089dd991e2582 # v4.0.0
+
+      # 4. Compile backend without rerunning tests
+      - name: Compile backend
+        working-directory: back
+        run: |
+          chmod +x ./gradlew
+          ./gradlew classes --no-daemon
+
+      # 5. Download coverage reports
+      - name: Download coverage reports
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: coverage-reports
+          path: .
+
+      # 6. Verify downloaded reports
+      - name: Verify downloaded coverage reports
+        shell: bash
+        run: |
+          echo "=== Downloaded artifact structure ==="
+          find . -type f \( -name "jacocoTestReport.xml" -o -name "lcov.info" \)
+
+          echo "=== Backend JaCoCo ==="
+          if [ -f "back/build/reports/jacoco/test/jacocoTestReport.xml" ]; then
+            ls -lh back/build/reports/jacoco/test/jacocoTestReport.xml
+            echo "JaCoCo report found."
+          else
+            echo "::error::JaCoCo report not found at back/build/reports/jacoco/test/jacocoTestReport.xml"
+            exit 1
+          fi
+
+          echo "=== Frontend LCOV ==="
+          if [ -f "front/coverage/microcrm/lcov.info" ]; then
+            ls -lh front/coverage/microcrm/lcov.info
+            echo "LCOV report found."
+          else
+            echo "::error::LCOV report not found at front/coverage/microcrm/lcov.info"
+            exit 1
+          fi
+
+          echo "All downloaded coverage reports are available."
+
+      # 7. SonarQube Cloud analysis
+      - name: SonarQube Cloud analysis
+        uses: SonarSource/sonarqube-scan-action@fd88b7d7ccbaefd23d8f36f73b59db7a3d246602 # v6.0.0
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: https://sonarcloud.io
+        with:
+          args: >
+            -Dsonar.qualitygate.wait=true
+            -Dsonar.coverage.jacoco.xmlReportPaths=back/build/reports/jacoco/test/jacocoTestReport.xml
+            -Dsonar.javascript.lcov.reportPaths=front/coverage/microcrm/lcov.info
+            -Dsonar.java.binaries=back/build/classes/java/main
+
+
+  # ==========================================
+  # JOB 3 : SEMANTIC RELEASE
+  # ==========================================
+  release:
+    name: Semantic Release
+    needs:
+      - test
+      - sonarqube
+
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+
+    outputs:
+      version: ${{ steps.semantic.outputs.version }}
+
+    steps:
+      # Full Git history is required by Semantic Release
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+
+      # Node.js for Semantic Release
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      # Install root dependencies
+      - name: Install Semantic Release dependencies
+        run: npm ci --ignore-scripts
+
+      # Analyze commits and publish the release
+      - name: Run Semantic Release
+        id: semantic
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: ./node_modules/.bin/semantic-release
+
+  # ==========================================
+  # JOB 4 : BUILD AND PUBLISH DOCKER IMAGES
+  # ==========================================
+  build:
+    name: Build and publish Docker images
+
+    needs:
+      - test
+      - sonarqube
+
+    # On develop/preprod: build branch images.
+    # On main: build only if Semantic Release created a release.
+    if: >-
+      always() &&
+      github.event_name == 'push' &&
+      needs.test.result == 'success' &&
+      needs.sonarqube.result == 'success' &&
+      (
+        github.ref == 'refs/heads/develop' ||
+        github.ref == 'refs/heads/preprod' ||
+        (
+          github.ref == 'refs/heads/main' &&
+          needs.release.result == 'success' &&
+          needs.release.outputs.version != ''
+        )
+      )
+
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      # Determine application version
+      - name: Determine application version
+        id: version
+        shell: bash
+        env:
+          RELEASE_VERSION: ${{ needs.release.outputs.version }}
+        run: |
+          set -euo pipefail
+          
+          if [[ -n "$RELEASE_VERSION" ]]; then
+            VERSION="$RELEASE_VERSION"
+          else
+            VERSION="0.0.0-${GITHUB_SHA::7}"
+          fi
+          
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "Application version: ${VERSION}"
+
+      # Update frontend and backend versions
+      - name: Update application versions
+        env:
+          APP_VERSION: ${{ steps.version.outputs.version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          
+          # Update Angular package.json and package-lock.json
+          cd front
+          npm version "$APP_VERSION" --no-git-tag-version --ignore-scripts
+          cd ..
+          
+          # Update Spring Boot Gradle version
+          sed -i -E \
+            "s/^version[[:space:]]*=[[:space:]]*['\"][^'\"]*['\"]/version = '${APP_VERSION}'/" \
+            back/build.gradle
+          
+          echo "=== Angular version ==="
+          node -p "require('./front/package.json').version"
+          
+          echo "=== Gradle version ==="
+          grep -E "^version[[:space:]]*=" back/build.gradle
+
+      # Docker Buildx
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f
+
+      # Login to GHCR
+      - name: Login to GHCR
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Frontend metadata
+      - name: Extract frontend metadata
+        id: meta-front
+        uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051
+        with:
+          images: ghcr.io/${{ github.repository }}-front
+          tags: |
+            type=ref,event=branch
+            type=sha,prefix=sha-
+            type=raw,value=${{ steps.version.outputs.version }}
+            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
+
+      # Build and push frontend image
+      - name: Build and push frontend image
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8
+        with:
+          context: ./front
+          file: ./front/docker/production/Dockerfile
+          push: true
+          tags: ${{ steps.meta-front.outputs.tags }}
+          labels: |
+            ${{ steps.meta-front.outputs.labels }}
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      # Backend metadata
+      - name: Extract backend metadata
+        id: meta-back
+        uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051
+        with:
+          images: ghcr.io/${{ github.repository }}-back
+          tags: |
+            type=ref,event=branch
+            type=sha,prefix=sha-
+            type=raw,value=${{ steps.version.outputs.version }}
+            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
+
+      # Build and push backend image
+      - name: Build and push backend image
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8
+        with:
+          context: ./back
+          file: ./back/docker/production/Dockerfile
+          push: true
+          tags: ${{ steps.meta-back.outputs.tags }}
+          labels: |
+            ${{ steps.meta-back.outputs.labels }}
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
