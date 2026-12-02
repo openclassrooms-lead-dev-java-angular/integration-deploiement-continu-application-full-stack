@@ -7,8 +7,6 @@ on:
       - develop
       - preprod
       - ci/setup-github-actions
-    tags:
-      - "v*"
 
   pull_request:
     branches:
@@ -201,10 +199,29 @@ jobs:
   # ==========================================
   build:
     name: Build and publish Docker images
+
     needs:
       - test
       - sonarqube
-    if: github.event_name == 'push'
+      - release
+
+    # On develop/preprod: build branch images.
+    # On main: build only if Semantic Release created a release.
+    if: >-
+      always() &&
+      github.event_name == 'push' &&
+      needs.test.result == 'success' &&
+      needs.sonarqube.result == 'success' &&
+      (
+        github.ref == 'refs/heads/develop' ||
+        github.ref == 'refs/heads/preprod' ||
+        (
+          github.ref == 'refs/heads/main' &&
+          needs.release.result == 'success' &&
+          needs.release.outputs.version != ''
+        )
+      )
+
     runs-on: ubuntu-latest
 
     permissions:
@@ -212,58 +229,56 @@ jobs:
       packages: write
 
     steps:
-      # 1. Checkout
       - name: Checkout repository
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
 
-      # 2. Extract application version
-      - name: Extract application version
+      # Determine application version
+      - name: Determine application version
         id: version
         shell: bash
+        env:
+          RELEASE_VERSION: ${{ needs.release.outputs.version }}
         run: |
-          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
-            VERSION="${GITHUB_REF_NAME#v}"
-
-            if [[ ! "$VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-rc\.(0|[1-9][0-9]*))?$ ]]; then
-              echo "::error::Invalid release tag: $GITHUB_REF_NAME"
-              exit 1
-            fi
+          set -euo pipefail
+          
+          if [[ -n "$RELEASE_VERSION" ]]; then
+            VERSION="$RELEASE_VERSION"
           else
             VERSION="0.0.0-${GITHUB_SHA::7}"
           fi
-
+          
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
           echo "Application version: ${VERSION}"
 
-      # 3. Update frontend and backend versions
+      # Update frontend and backend versions
       - name: Update application versions
         env:
           APP_VERSION: ${{ steps.version.outputs.version }}
         shell: bash
         run: |
           set -euo pipefail
-
+          
           # Update Angular package.json and package-lock.json
           cd front
           npm version "$APP_VERSION" --no-git-tag-version --ignore-scripts
           cd ..
-
+          
           # Update Spring Boot Gradle version
           sed -i -E \
             "s/^version[[:space:]]*=[[:space:]]*['\"][^'\"]*['\"]/version = '${APP_VERSION}'/" \
             back/build.gradle
-
+          
           echo "=== Angular version ==="
           node -p "require('./front/package.json').version"
-
+          
           echo "=== Gradle version ==="
           grep -E "^version[[:space:]]*=" back/build.gradle
 
-      # 4. Docker Buildx
+      # Docker Buildx
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f
 
-      # 5. Login to GHCR
+      # Login to GHCR
       - name: Login to GHCR
         uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9
         with:
@@ -271,7 +286,7 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # 6. Frontend metadata
+      # Frontend metadata
       - name: Extract frontend metadata
         id: meta-front
         uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051
@@ -280,10 +295,10 @@ jobs:
           tags: |
             type=ref,event=branch
             type=sha,prefix=sha-
-            type=semver,pattern={{version}}
-            type=ref,event=tag
+            type=raw,value=${{ steps.version.outputs.version }}
+            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
 
-      # 7. Build and push frontend image
+      # Build and push frontend image
       - name: Build and push frontend image
         uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8
         with:
@@ -297,7 +312,7 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-      # 8. Backend metadata
+      # Backend metadata
       - name: Extract backend metadata
         id: meta-back
         uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051
@@ -306,10 +321,10 @@ jobs:
           tags: |
             type=ref,event=branch
             type=sha,prefix=sha-
-            type=semver,pattern={{version}}
-            type=ref,event=tag
+            type=raw,value=${{ steps.version.outputs.version }}
+            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
 
-      # 9. Build and push backend image
+      # Build and push backend image
       - name: Build and push backend image
         uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8
         with:
