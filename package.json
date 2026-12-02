@@ -1,0 +1,13 @@
+{
+  "name": "p7-fsja",
+  "version": "1.0.0",
+  "description": "<p align=\"center\">\r    <img src=\"./front/src/favicon.png\" width=\"192px\" />\r </p>",
+  "main": "index.js",
+  "private": true,
+  "scripts": {
+    "release": "semantic-release"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC"
+}
