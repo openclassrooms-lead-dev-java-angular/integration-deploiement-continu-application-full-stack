@@ -245,25 +245,31 @@ jobs:
   # ==========================================
   build:
     name: Build and publish Docker images
-
     needs:
       - test
       - sonarqube
+      - release
 
-    # On develop/preprod: build branch images.
-    # On main: build only if Semantic Release created a release.
     if: >-
       always() &&
-      github.event_name == 'push' &&
       needs.test.result == 'success' &&
       needs.sonarqube.result == 'success' &&
       (
-        github.ref == 'refs/heads/develop' ||
-        github.ref == 'refs/heads/preprod' ||
         (
-          github.ref == 'refs/heads/main' &&
-          needs.release.result == 'success' &&
-          needs.release.outputs.version != ''
+          github.event_name == 'pull_request' &&
+          contains(fromJSON('["main","develop","preprod"]'), github.base_ref)
+        ) ||
+        (
+          github.event_name == 'push' &&
+          (
+            github.ref == 'refs/heads/develop' ||
+            github.ref == 'refs/heads/preprod' ||
+            (
+              github.ref == 'refs/heads/main' &&
+              needs.release.result == 'success' &&
+              needs.release.outputs.version != ''
+            )
+          )
         )
       )
 
