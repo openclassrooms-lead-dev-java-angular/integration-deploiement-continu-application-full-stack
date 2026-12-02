@@ -205,7 +205,8 @@ jobs:
 
     if: >-
       github.event_name == 'push' &&
-      github.ref == 'refs/heads/main'
+      github.ref == 'refs/heads/main' ||
+      github.ref == 'refs/heads/ci/setup-github-actions'
 
     runs-on: ubuntu-latest
 
