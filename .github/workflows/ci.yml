@@ -194,8 +194,55 @@ jobs:
             -Dsonar.javascript.lcov.reportPaths=front/coverage/microcrm/lcov.info
             -Dsonar.java.binaries=back/build/classes/java/main
 
+
   # ==========================================
-  # JOB 3 : BUILD AND PUBLISH DOCKER IMAGES
+  # JOB 3 : SEMANTIC RELEASE
+  # ==========================================
+  release:
+    name: Semantic Release
+    needs:
+      - test
+      - sonarqube
+
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+
+    outputs:
+      version: ${{ steps.semantic.outputs.version }}
+
+    steps:
+      # Full Git history is required by Semantic Release
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+
+      # Node.js for Semantic Release
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      # Install root dependencies
+      - name: Install Semantic Release dependencies
+        run: npm ci
+
+      # Analyze commits and publish the release
+      - name: Run Semantic Release
+        id: semantic
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: npx semantic-release
+
+  # ==========================================
+  # JOB 4 : BUILD AND PUBLISH DOCKER IMAGES
   # ==========================================
   build:
     name: Build and publish Docker images
@@ -203,7 +250,6 @@ jobs:
     needs:
       - test
       - sonarqube
-      - release
 
     # On develop/preprod: build branch images.
     # On main: build only if Semantic Release created a release.
