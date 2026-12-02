@@ -232,14 +232,14 @@ jobs:
 
       # Install root dependencies
       - name: Install Semantic Release dependencies
-        run: npm ci
+        run: npm ci --ignore-scripts
 
       # Analyze commits and publish the release
       - name: Run Semantic Release
         id: semantic
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: npx semantic-release
+        run: ./node_modules/.bin/semantic-release
 
   # ==========================================
   # JOB 4 : BUILD AND PUBLISH DOCKER IMAGES
