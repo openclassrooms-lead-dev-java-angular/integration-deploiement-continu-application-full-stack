@@ -270,15 +270,14 @@ jobs:
             github.ref == 'refs/heads/ci/setup-github-actions' ||
             (
               github.ref == 'refs/heads/main' &&
-              needs.release.result == 'success' &&
-              needs.release.outputs.version != ''
+              needs.release.result == 'success'
             )
           )
         ) ||
         (
-          github.event_name == 'pull_request' && 
-          github.head_ref == 'preprod' &&
-          github.base_ref == 'main'
+          github.event_name == 'pull_request' &&
+          github.event.pull_request.head.ref == 'preprod' &&
+          github.event.pull_request.base.ref == 'main'
         )
       )
 
