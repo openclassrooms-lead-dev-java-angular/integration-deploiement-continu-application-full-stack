@@ -1,0 +1,248 @@
+
+name: MicroCRM - Security DAST
+
+on:
+  push:
+    branches:
+      - main
+      - preprod
+      - ci/setup-github-actions
+
+  pull_request:
+    branches:
+      - main
+      - develop
+      - preprod
+
+  schedule:
+    - cron: '0 4 * * *'
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-dast-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+
+  # ==========================================
+  # JOB 1 - OWASP ZAP BASELINE SCAN
+  # ==========================================
+
+  zap-baseline:
+    name: OWASP ZAP - Baseline Scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    permissions:
+      contents: read
+
+    steps:
+
+      # ----------------------------------------
+      # CHECKOUT
+      # ----------------------------------------
+
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # ----------------------------------------
+      # PREPARE REPORTS
+      # ----------------------------------------
+
+      - name: Prepare ZAP reports directory
+        run: |
+          mkdir -p "$RUNNER_TEMP/zap-work"
+
+      # ----------------------------------------
+      # GENERATE TEMPORARY DOCKER COMPOSE
+      # ----------------------------------------
+
+      - name: Generate security Docker Compose
+        run: |
+          cat > "$RUNNER_TEMP/compose.security.yml" <<EOF
+          services:
+
+            microcrm-back:
+              container_name: microcrm-back
+              build:
+                context: ${GITHUB_WORKSPACE}/back
+                dockerfile: docker/production/Dockerfile
+              init: true
+              security_opt:
+                - no-new-privileges:true
+              ports:
+                - "127.0.0.1:8080:8080"
+              networks:
+                - microcrm-api-network
+
+            microcrm-front:
+              container_name: microcrm-front
+              build:
+                context: ${GITHUB_WORKSPACE}/front
+                dockerfile: docker/production/Dockerfile
+              ports:
+                - "127.0.0.1:8081:80"
+              depends_on:
+                - microcrm-back
+              networks:
+                - microcrm-api-network
+                - microcrm-front-network
+
+          networks:
+            microcrm-front-network:
+              driver: bridge
+
+            microcrm-api-network:
+              driver: bridge
+              internal: true
+          EOF
+
+      # ----------------------------------------
+      # BUILD AND START APPLICATION
+      # ----------------------------------------
+
+      - name: Build MicroCRM production images
+        run: |
+          docker compose \
+            -f "$RUNNER_TEMP/compose.security.yml" \
+            build
+
+      - name: Start MicroCRM containers
+        run: |
+          docker compose \
+            -f "$RUNNER_TEMP/compose.security.yml" \
+            up -d
+
+      # ----------------------------------------
+      # WAIT FOR APPLICATION
+      # ----------------------------------------
+
+      - name: Wait for MicroCRM
+        run: |
+          echo "Waiting for backend..."
+
+          for i in $(seq 1 60); do
+            if curl -sS -o /dev/null http://127.0.0.1:8080; then
+              echo "Backend is responding."
+              break
+            fi
+
+            if [ "$i" -eq 60 ]; then
+              echo "::error::Backend did not become available."
+              docker compose -f "$RUNNER_TEMP/compose.security.yml" logs
+              exit 1
+            fi
+
+            sleep 5
+          done
+
+          echo "Waiting for frontend..."
+
+          for i in $(seq 1 60); do
+            if curl -sS -o /dev/null http://127.0.0.1:8081; then
+              echo "Frontend is responding."
+              exit 0
+            fi
+
+            if [ "$i" -eq 60 ]; then
+              echo "::error::Frontend did not become available."
+              docker compose -f "$RUNNER_TEMP/compose.security.yml" logs
+              exit 1
+            fi
+
+            sleep 5
+          done
+
+      # ----------------------------------------
+      # PULL ZAP
+      # ----------------------------------------
+
+      - name: Pull official OWASP ZAP image
+        run: |
+          docker pull ghcr.io/zaproxy/zaproxy:stable
+
+      # ----------------------------------------
+      # ZAP FRONTEND SCAN
+      # ----------------------------------------
+
+      - name: OWASP ZAP - Frontend scan
+        id: zap-frontend
+        continue-on-error: true
+        run: |
+          docker run --rm \
+            --network host \
+            -v "$RUNNER_TEMP/zap-work:/zap/wrk/:rw" \
+            ghcr.io/zaproxy/zaproxy:stable \
+            zap-baseline.py \
+              -t http://127.0.0.1:8081 \
+              -m 3 \
+              -r zap-frontend.html \
+              -J zap-frontend.json \
+              -I
+
+      # ----------------------------------------
+      # ZAP BACKEND SCAN
+      # ----------------------------------------
+
+      - name: OWASP ZAP - Backend scan
+        id: zap-backend
+        continue-on-error: true
+        run: |
+          docker run --rm \
+            --network host \
+            -v "$RUNNER_TEMP/zap-work:/zap/wrk/:rw" \
+            ghcr.io/zaproxy/zaproxy:stable \
+            zap-baseline.py \
+              -t http://127.0.0.1:8080 \
+              -m 3 \
+              -r zap-backend.html \
+              -J zap-backend.json \
+              -I
+
+      # ----------------------------------------
+      # UPLOAD REPORTS
+      # ----------------------------------------
+
+      - name: Upload ZAP reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: zap-security-reports
+          path: ${{ runner.temp }}/zap-work/
+          if-no-files-found: ignore
+          retention-days: 7
+
+      # ----------------------------------------
+      # CLEANUP
+      # ----------------------------------------
+
+      - name: Stop and remove MicroCRM containers
+        if: always()
+        run: |
+          docker compose \
+            -f "$RUNNER_TEMP/compose.security.yml" \
+            down --volumes --remove-orphans || true
+
+      # ----------------------------------------
+      # FINAL RESULT
+      # ----------------------------------------
+
+      - name: Check ZAP scan results
+        if: always()
+        env:
+          FRONTEND_OUTCOME: ${{ steps.zap-frontend.outcome }}
+          BACKEND_OUTCOME: ${{ steps.zap-backend.outcome }}
+        run: |
+          if [ "$FRONTEND_OUTCOME" != "success" ] || \
+             [ "$BACKEND_OUTCOME" != "success" ]; then
+            echo "::error::One or more ZAP scans failed."
+            exit 1
+          fi
+
+          echo "Both ZAP scans completed successfully."

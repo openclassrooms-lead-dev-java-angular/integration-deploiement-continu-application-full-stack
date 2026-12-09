@@ -9,6 +9,9 @@ plugins {
 
 	// Tests coverage
 	id 'jacoco'
+
+	// Trivy dependencies check
+	id 'org.owasp.dependencycheck' version '13.0.0'
 }
 
 group = 'com.openclassroom.devops.orion'
@@ -79,4 +82,14 @@ tasks.named('jacocoTestReport') {
 
 dependencyLocking {
 	lockAllConfigurations()
+}
+
+// Trivy dependencies check
+dependencyCheck {
+	failBuildOnCVSS = 7.0
+	formats = ['HTML', 'JSON', 'SARIF']
+
+	nvd {
+		apiKey = System.getenv('NVD_API_KEY') ?: ''
+	}
 }
