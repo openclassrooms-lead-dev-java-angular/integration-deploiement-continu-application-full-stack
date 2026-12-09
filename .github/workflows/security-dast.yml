@@ -129,18 +129,21 @@ jobs:
             -f "$RUNNER_TEMP/compose.security.yml" \
             up -d
 
-      - name: Verify backend port mapping
+      - name: Diagnose backend port mapping
         shell: bash
         run: |
-          echo "=== Docker port mapping ==="
-          docker port microcrm-back
+          echo "=== Docker Compose configuration ==="
+          docker compose -f "$RUNNER_TEMP/compose.security.yml" config
 
-          echo "=== Container status ==="
+          echo "=== Backend port mapping ==="
+          docker port microcrm-back || true
+
+          echo "=== Docker inspect ==="
           docker inspect microcrm-back \
-            --format='Status={{.State.Status}} Ports={{json .NetworkSettings.Ports}}'
+            --format='{{json .NetworkSettings.Ports}}'
 
           echo "=== Backend HTTP test ==="
-          curl -v http://127.0.0.1:8080 || true
+          curl -v http://127.0.0.1:8080/ || true
 
       # ----------------------------------------
       # WAIT FOR APPLICATION
@@ -152,31 +155,40 @@ jobs:
         run: |
           set -e
 
-          wait_for_port() {
-            local name="$1"
-            local port="$2"
+          echo "Waiting for backend..."
 
-            echo "Waiting for $name on port $port..."
+          for i in $(seq 1 60); do
+            if docker run --rm \
+              --network microcrm-api-network \
+              curlimages/curl:latest \
+              -fsS http://microcrm-back:8080/ >/dev/null 2>&1; then
+              echo "Backend is reachable."
+              break
+            fi
 
-            for i in $(seq 1 60); do
-              if timeout 2 bash -c "echo > /dev/tcp/127.0.0.1/$port" 2>/dev/null; then
-                echo "$name is reachable."
-                return 0
-              fi
+            if [ "$i" -eq 60 ]; then
+              echo "Backend is not reachable."
+              docker compose -f "$RUNNER_TEMP/compose.security.yml" logs microcrm-back
+              exit 1
+            fi
 
-              sleep 5
-            done
+            sleep 5
+          done
 
-            echo "ERROR: $name is not reachable."
+          echo "Waiting for frontend..."
 
-            docker compose -f "$RUNNER_TEMP/compose.security.yml" ps
-            docker compose -f "$RUNNER_TEMP/compose.security.yml" logs "$name"
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:8081/ >/dev/null 2>&1; then
+              echo "Frontend is reachable."
+              exit 0
+            fi
 
-            exit 1
-          }
+            sleep 5
+          done
 
-          wait_for_port microcrm-back 8080
-          wait_for_port microcrm-front 8081
+          echo "Frontend is not reachable."
+          docker compose -f "$RUNNER_TEMP/compose.security.yml" logs microcrm-front
+          exit 1
 
       # ----------------------------------------
       # PULL ZAP
