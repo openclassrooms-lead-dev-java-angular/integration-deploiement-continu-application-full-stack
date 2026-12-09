@@ -49,20 +49,28 @@ jobs:
         run: |
           pipx install semgrep==1.188.0
 
-      - name: Run Semgrep security analysis
-        run: |
           semgrep scan \
-          --config p/default \
-          --config p/security-audit \
-          --severity ERROR \
-          --error \
-          --metrics=off \
-          --verbose \
-          --exclude '**/node_modules/**' \
-          --exclude '**/build/**' \
-          --exclude '**/dist/**' \
-          --exclude '**/coverage/**' \
-          .
+            --config p/default \
+            --config p/security-audit \
+            --severity ERROR \
+            --error \
+            --metrics=off \
+            --json \
+            --output semgrep-results.json \
+            --exclude '**/node_modules/**' \
+            --exclude '**/build/**' \
+            --exclude '**/dist/**' \
+            --exclude '**/coverage/**' \
+            .
+
+      - name: Upload Semgrep report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: semgrep-security-report
+          path: semgrep-results.json
+          if-no-files-found: ignore
+          retention-days: 7
 
   # ==========================================
   # JOB 2 - GITLEAKS : SECRET DETECTION
