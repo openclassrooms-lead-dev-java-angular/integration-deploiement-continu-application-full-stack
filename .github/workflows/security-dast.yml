@@ -196,6 +196,7 @@ jobs:
 
       - name: OWASP ZAP - Frontend scan
         id: zap-frontend
+        if: always()
         continue-on-error: true
         run: |
           docker run --rm \
@@ -215,6 +216,7 @@ jobs:
 
       - name: ZAP Baseline - Backend
         id: zap-backend
+        if: always()
         continue-on-error: true
         run: |
           docker run --rm \
