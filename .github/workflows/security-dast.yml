@@ -94,14 +94,24 @@ jobs:
                 - microcrm-api-network
                 - microcrm-front-network
 
-          networks:
+           networks:
             microcrm-front-network:
+              name: microcrm-front-network
               driver: bridge
 
             microcrm-api-network:
+              name: microcrm-api-network
               driver: bridge
               internal: true
           EOF
+
+      # ----------------------------------------
+      # SYNTAX VALIDATION
+      # ----------------------------------------
+
+      - name: Validate security Docker Compose
+        run: |
+          docker compose -f "$RUNNER_TEMP/compose.security.yml" config -q
 
       # ----------------------------------------
       # BUILD AND START APPLICATION
@@ -118,6 +128,7 @@ jobs:
           docker compose \
             -f "$RUNNER_TEMP/compose.security.yml" \
             up -d
+
       - name: Verify backend port mapping
         shell: bash
         run: |
@@ -130,57 +141,41 @@ jobs:
 
           echo "=== Backend HTTP test ==="
           curl -v http://127.0.0.1:8080 || true
+
       # ----------------------------------------
       # WAIT FOR APPLICATION
       # ----------------------------------------
 
-#      - name: Wait for MicroCRM
-#        shell: bash
-#        run: |
-#          set -e
-#
-#          wait_for_port() {
-#            local name="$1"
-#            local port="$2"
-#
-#            echo "Waiting for $name on port $port..."
-#
-#            for i in $(seq 1 60); do
-#              if timeout 2 bash -c "echo > /dev/tcp/127.0.0.1/$port" 2>/dev/null; then
-#                echo "$name is reachable."
-#                return 0
-#              fi
-#
-#              sleep 5
-#            done
-#
-#            echo "ERROR: $name is not reachable on port $port."
-#            docker compose -f "$RUNNER_TEMP/compose.security.yml" ps
-#            docker compose -f "$RUNNER_TEMP/compose.security.yml" logs "$name"
-#            return 1
-#          }
-#
-#          wait_for_port microcrm-back 8080
-#          wait_for_port microcrm-front 8081
-
       - name: Wait for MicroCRM
         shell: bash
         run: |
-          echo "=== Docker Compose status ==="
-          docker compose -f "$RUNNER_TEMP/compose.security.yml" ps
+          set -e
 
-          echo "=== Backend port mapping ==="
-          docker port microcrm-back || true
+          wait_for_port() {
+            local name="$1"
+            local port="$2"
 
-          echo "=== Backend connectivity ==="
-          curl -v --connect-timeout 5 http://127.0.0.1:8080 || true
+            echo "Waiting for $name on port $port..."
 
-          echo "=== Frontend connectivity ==="
-          curl -v --connect-timeout 5 http://127.0.0.1:8081 || true
+            for i in $(seq 1 60); do
+              if timeout 2 bash -c "echo > /dev/tcp/127.0.0.1/$port" 2>/dev/null; then
+                echo "$name is reachable."
+                return 0
+              fi
 
-          echo "=== Container inspection ==="
-          docker inspect microcrm-back \
-            --format='Status={{.State.Status}} Ports={{json .NetworkSettings.Ports}}'
+              sleep 5
+            done
+
+            echo "ERROR: $name is not reachable."
+
+            docker compose -f "$RUNNER_TEMP/compose.security.yml" ps
+            docker compose -f "$RUNNER_TEMP/compose.security.yml" logs "$name"
+
+            exit 1
+          }
+
+          wait_for_port microcrm-back 8080
+          wait_for_port microcrm-front 8081
 
       # ----------------------------------------
       # PULL ZAP
@@ -190,6 +185,10 @@ jobs:
         run: |
           docker pull ghcr.io/zaproxy/zaproxy:stable
 
+      - name: Prepare ZAP workspace
+        run: |
+          mkdir -p "$RUNNER_TEMP/zap-work"
+          chmod 777 "$RUNNER_TEMP/zap-work"
       # ----------------------------------------
       # ZAP FRONTEND SCAN
       # ----------------------------------------
@@ -199,11 +198,11 @@ jobs:
         continue-on-error: true
         run: |
           docker run --rm \
-            --network host \
+            --network microcrm-front-network \
             -v "$RUNNER_TEMP/zap-work:/zap/wrk/:rw" \
             ghcr.io/zaproxy/zaproxy:stable \
             zap-baseline.py \
-              -t http://127.0.0.1:8081 \
+              -t http://microcrm-front:80 \
               -m 3 \
               -r zap-frontend.html \
               -J zap-frontend.json \
@@ -213,20 +212,20 @@ jobs:
       # ZAP BACKEND SCAN
       # ----------------------------------------
 
-      - name: OWASP ZAP - Backend scan
+      - name: ZAP Baseline - Backend
         id: zap-backend
         continue-on-error: true
         run: |
           docker run --rm \
-            --network host \
+            --network "$(docker network ls --filter name=microcrm-api-network --format '{{.Name}}' | head -n 1)" \
             -v "$RUNNER_TEMP/zap-work:/zap/wrk/:rw" \
             ghcr.io/zaproxy/zaproxy:stable \
             zap-baseline.py \
-              -t http://127.0.0.1:8080 \
-              -m 3 \
-              -r zap-backend.html \
-              -J zap-backend.json \
-              -I
+            -t http://microcrm-back:8080 \
+            -m 3 \
+            -J zap-backend.json \
+            -r zap-backend.html \
+            -I
 
       - name: Debug ZAP results
         if: always()
@@ -241,14 +240,20 @@ jobs:
       # UPLOAD REPORTS
       # ----------------------------------------
 
-      - name: Upload ZAP reports
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: zap-security-reports
-          path: ${{ runner.temp }}/zap-work/
-          if-no-files-found: ignore
-          retention-days: 7
+      - name: ZAP Baseline - Backend
+        id: zap-backend
+        continue-on-error: true
+        run: |
+          docker run --rm \
+            --network microcrm-api-network \
+            -v "$RUNNER_TEMP/zap-work:/zap/wrk/:rw" \
+            ghcr.io/zaproxy/zaproxy:stable \
+            zap-baseline.py \
+              -t http://microcrm-back:8080 \
+              -m 3 \
+              -J zap-backend.json \
+              -r zap-backend.html \
+              -I
 
       # ----------------------------------------
       # CLEANUP
