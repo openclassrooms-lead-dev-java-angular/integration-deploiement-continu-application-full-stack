@@ -124,38 +124,39 @@ jobs:
       # ----------------------------------------
 
       - name: Wait for MicroCRM
+        shell: bash
         run: |
+          set -e
+          
           echo "Waiting for backend..."
-
           for i in $(seq 1 60); do
-            if curl -sS -o /dev/null http://127.0.0.1:8080; then
-              echo "Backend is responding."
+            if curl --connect-timeout 2 -sS -o /dev/null http://127.0.0.1:8080; then
+              echo "Backend is reachable."
               break
             fi
-
+          
             if [ "$i" -eq 60 ]; then
-              echo "::error::Backend did not become available."
-              docker compose -f "$RUNNER_TEMP/compose.security.yml" logs
+              echo "Backend did not become reachable."
+              docker compose -f "$RUNNER_TEMP/compose.security.yml" logs microcrm-back
               exit 1
             fi
-
+          
             sleep 5
           done
-
+          
           echo "Waiting for frontend..."
-
           for i in $(seq 1 60); do
-            if curl -sS -o /dev/null http://127.0.0.1:8081; then
-              echo "Frontend is responding."
-              exit 0
+            if curl --connect-timeout 2 -sS -o /dev/null http://127.0.0.1:8081; then
+              echo "Frontend is reachable."
+              break
             fi
-
+          
             if [ "$i" -eq 60 ]; then
-              echo "::error::Frontend did not become available."
-              docker compose -f "$RUNNER_TEMP/compose.security.yml" logs
+              echo "Frontend did not become reachable."
+              docker compose -f "$RUNNER_TEMP/compose.security.yml" logs microcrm-front
               exit 1
             fi
-
+          
             sleep 5
           done
 
@@ -204,6 +205,15 @@ jobs:
               -r zap-backend.html \
               -J zap-backend.json \
               -I
+
+      - name: Debug ZAP results
+        if: always()
+        run: |
+          echo "Frontend scan: ${{ steps.zap-frontend.outcome }}"
+          echo "Backend scan: ${{ steps.zap-backend.outcome }}"
+          
+          echo "Available reports:"
+          ls -lah "$RUNNER_TEMP/zap-work/" || true
 
       # ----------------------------------------
       # UPLOAD REPORTS
