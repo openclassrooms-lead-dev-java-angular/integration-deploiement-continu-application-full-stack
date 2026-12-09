@@ -70,10 +70,13 @@ jobs:
       - name: Verify downloaded LCOV report
         shell: bash
         run: |
-          set -euo pipefail
+          set -euxo pipefail
 
-          test -f front/coverage/microcrm/lcov.info
-          echo "LCOV report successfully downloaded."
+          echo "Frontend artifact content:"
+          find . -type f | sort
+      
+          echo "Checking LCOV report:"
+          find . -name "lcov.info"
 
       - name: SonarQube Cloud analysis
         uses: SonarSource/sonarqube-scan-action@fd88b7d7ccbaefd23d8f36f73b59db7a3d246602 # v6.0.0

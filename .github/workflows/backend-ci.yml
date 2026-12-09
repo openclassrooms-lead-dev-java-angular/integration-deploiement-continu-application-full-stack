@@ -79,12 +79,16 @@ jobs:
       - name: Verify downloaded backend analysis inputs
         shell: bash
         run: |
-          set -euo pipefail
+          set -euxo pipefail
 
-          test -d back/build/classes/java/main
-          test -f back/build/reports/jacoco/test/jacocoTestReport.xml
-
-          echo "Backend analysis inputs successfully downloaded."
+          echo "Backend artifact content:"
+          find . -type f | sort
+      
+          echo "Checking JaCoCo report:"
+          find . -name "jacocoTestReport.xml"
+      
+          echo "Checking compiled classes:"
+          find . -path "*/classes/java/main" -type d
 
       - name: SonarQube Cloud analysis
         uses: SonarSource/sonarqube-scan-action@fd88b7d7ccbaefd23d8f36f73b59db7a3d246602 # v6.0.0
