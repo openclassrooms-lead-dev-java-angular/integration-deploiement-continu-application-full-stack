@@ -241,20 +241,14 @@ jobs:
       # UPLOAD REPORTS
       # ----------------------------------------
 
-      - name: ZAP Baseline - Backend
-        id: zap-backend
-        continue-on-error: true
-        run: |
-          docker run --rm \
-            --network microcrm-api-network \
-            -v "$RUNNER_TEMP/zap-work:/zap/wrk/:rw" \
-            ghcr.io/zaproxy/zaproxy:stable \
-            zap-baseline.py \
-              -t http://microcrm-back:8080 \
-              -m 3 \
-              -J zap-backend.json \
-              -r zap-backend.html \
-              -I
+      - name: Upload ZAP security reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: zap-security-reports
+          path: ${{ runner.temp }}/zap-work/
+          retention-days: 7
+          if-no-files-found: warn
 
       # ----------------------------------------
       # CLEANUP
