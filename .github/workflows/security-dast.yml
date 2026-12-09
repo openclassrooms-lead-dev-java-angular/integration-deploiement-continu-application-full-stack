@@ -55,9 +55,10 @@ jobs:
       # PREPARE REPORTS
       # ----------------------------------------
 
-      - name: Prepare ZAP reports directory
+      - name: Prepare ZAP workspace
         run: |
           mkdir -p "$RUNNER_TEMP/zap-work"
+          chmod 777 "$RUNNER_TEMP/zap-work"
 
       # ----------------------------------------
       # GENERATE TEMPORARY DOCKER COMPOSE
@@ -129,26 +130,9 @@ jobs:
             -f "$RUNNER_TEMP/compose.security.yml" \
             up -d
 
-      - name: Diagnose backend port mapping
-        shell: bash
-        run: |
-          echo "=== Docker Compose configuration ==="
-          docker compose -f "$RUNNER_TEMP/compose.security.yml" config
-
-          echo "=== Backend port mapping ==="
-          docker port microcrm-back || true
-
-          echo "=== Docker inspect ==="
-          docker inspect microcrm-back \
-            --format='{{json .NetworkSettings.Ports}}'
-
-          echo "=== Backend HTTP test ==="
-          curl -v http://127.0.0.1:8080/ || true
-
       # ----------------------------------------
       # WAIT FOR APPLICATION
       # ----------------------------------------
-
 
       - name: Wait for MicroCRM
         shell: bash
@@ -161,8 +145,7 @@ jobs:
             if docker run --rm \
               --network microcrm-api-network \
               curlimages/curl:latest \
-              -fsS http://microcrm-back:8080/ >/dev/null 2>&1; then
-              echo "Backend is reachable."
+              -fsS http://microcrm-back:8080/ 
               break
             fi
 
@@ -198,10 +181,6 @@ jobs:
         run: |
           docker pull ghcr.io/zaproxy/zaproxy:stable
 
-      - name: Prepare ZAP workspace
-        run: |
-          mkdir -p "$RUNNER_TEMP/zap-work"
-          chmod 777 "$RUNNER_TEMP/zap-work"
       # ----------------------------------------
       # ZAP FRONTEND SCAN
       # ----------------------------------------
@@ -232,7 +211,7 @@ jobs:
         continue-on-error: true
         run: |
           docker run --rm \
-            --network "$(docker network ls --filter name=microcrm-api-network --format '{{.Name}}' | head -n 1)" \
+            --network microcrm-api-network \
             -v "$RUNNER_TEMP/zap-work:/zap/wrk/:rw" \
             ghcr.io/zaproxy/zaproxy:stable \
             zap-baseline.py \
@@ -256,7 +235,6 @@ jobs:
       # ----------------------------------------
 
       - name: Upload ZAP security reports
-        if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: zap-security-reports
@@ -269,7 +247,6 @@ jobs:
       # ----------------------------------------
 
       - name: Stop and remove MicroCRM containers
-        if: always()
         run: |
           docker compose \
             -f "$RUNNER_TEMP/compose.security.yml" \
