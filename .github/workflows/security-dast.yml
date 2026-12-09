@@ -128,37 +128,29 @@ jobs:
         run: |
           set -e
           
-          echo "Waiting for backend..."
-          for i in $(seq 1 60); do
-            if curl --connect-timeout 2 -sS -o /dev/null http://127.0.0.1:8080; then
-              echo "Backend is reachable."
-              break
-            fi
+          wait_for_port() {
+            local name="$1"
+            local port="$2"
           
-            if [ "$i" -eq 60 ]; then
-              echo "Backend did not become reachable."
-              docker compose -f "$RUNNER_TEMP/compose.security.yml" logs microcrm-back
-              exit 1
-            fi
+            echo "Waiting for $name on port $port..."
           
-            sleep 5
-          done
+            for i in $(seq 1 60); do
+              if timeout 2 bash -c "echo > /dev/tcp/127.0.0.1/$port" 2>/dev/null; then
+                echo "$name is reachable."
+                return 0
+              fi
           
-          echo "Waiting for frontend..."
-          for i in $(seq 1 60); do
-            if curl --connect-timeout 2 -sS -o /dev/null http://127.0.0.1:8081; then
-              echo "Frontend is reachable."
-              break
-            fi
+              sleep 5
+            done
           
-            if [ "$i" -eq 60 ]; then
-              echo "Frontend did not become reachable."
-              docker compose -f "$RUNNER_TEMP/compose.security.yml" logs microcrm-front
-              exit 1
-            fi
+            echo "ERROR: $name is not reachable on port $port."
+            docker compose -f "$RUNNER_TEMP/compose.security.yml" ps
+            docker compose -f "$RUNNER_TEMP/compose.security.yml" logs "$name"
+            return 1
+          }
           
-            sleep 5
-          done
+          wait_for_port microcrm-back 8080
+          wait_for_port microcrm-front 8081
 
       # ----------------------------------------
       # PULL ZAP
@@ -248,11 +240,14 @@ jobs:
         env:
           FRONTEND_OUTCOME: ${{ steps.zap-frontend.outcome }}
           BACKEND_OUTCOME: ${{ steps.zap-backend.outcome }}
+        shell: bash
         run: |
-          if [ "$FRONTEND_OUTCOME" != "success" ] || \
-             [ "$BACKEND_OUTCOME" != "success" ]; then
-            echo "::error::One or more ZAP scans failed."
+          echo "Frontend scan: $FRONTEND_OUTCOME"
+          echo "Backend scan: $BACKEND_OUTCOME"
+          
+          if [[ "$FRONTEND_OUTCOME" != "success" ]] || [[ "$BACKEND_OUTCOME" != "success" ]]; then
+            echo "One or more ZAP scans failed."
             exit 1
           fi
-
+          
           echo "Both ZAP scans completed successfully."
