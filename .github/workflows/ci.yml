@@ -29,16 +29,18 @@ jobs:
   # ==========================================
   backend-ci:
     name: Backend CI
-    uses: ./.github/workflows/backend-ci.yml
-    secrets: inherit
+    uses: $/.github/workflows/backend-ci.yml
+    secrets:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN_BACKEND }}
 
   # ==========================================
   # JOB 2 : FRONTEND CI (build + tests + SonarQube Cloud)
   # ==========================================
   frontend-ci:
     name: Frontend CI
-    uses: ./.github/workflows/frontend-ci.yml
-    secrets: inherit
+    uses: $/.github/workflows/frontend-ci.yml
+    secrets:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN_FRONT }}
 
   # ==========================================
   # JOB 3 : SEMANTIC RELEASE
