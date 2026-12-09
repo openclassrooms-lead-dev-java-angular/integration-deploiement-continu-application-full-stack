@@ -118,7 +118,18 @@ jobs:
           docker compose \
             -f "$RUNNER_TEMP/compose.security.yml" \
             up -d
+      - name: Verify backend port mapping
+        shell: bash
+        run: |
+          echo "=== Docker port mapping ==="
+          docker port microcrm-back
 
+          echo "=== Container status ==="
+          docker inspect microcrm-back \
+            --format='Status={{.State.Status}} Ports={{json .NetworkSettings.Ports}}'
+
+          echo "=== Backend HTTP test ==="
+          curl -v http://127.0.0.1:8080 || true
       # ----------------------------------------
       # WAIT FOR APPLICATION
       # ----------------------------------------
