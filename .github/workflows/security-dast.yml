@@ -146,6 +146,7 @@ jobs:
       # WAIT FOR APPLICATION
       # ----------------------------------------
 
+
       - name: Wait for MicroCRM
         shell: bash
         run: |
