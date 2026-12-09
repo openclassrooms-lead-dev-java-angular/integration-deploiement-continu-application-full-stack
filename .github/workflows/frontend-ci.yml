@@ -1,0 +1,86 @@
+name: Frontend - CI
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: Frontend build, tests and LCOV
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: ./.github/actions/setup-node
+
+      - name: Install frontend dependencies
+        working-directory: front
+        run: npm ci --ignore-scripts
+
+      - name: Build frontend
+        working-directory: front
+        run: ./node_modules/.bin/ng build --optimization
+
+      - name: Run frontend tests with coverage
+        working-directory: front
+        run: ./node_modules/.bin/ng test --watch=false --browsers=ChromeHeadless --code-coverage
+
+      - name: Verify frontend LCOV report
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          test -f front/coverage/microcrm/lcov.info
+          ls -lh front/coverage/microcrm/lcov.info
+          echo "LCOV report successfully generated."
+
+      - name: Upload frontend analysis inputs
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: frontend-sonar-inputs
+          path: front/coverage/microcrm/lcov.info
+          if-no-files-found: error
+          retention-days: 1
+
+  sonarqube:
+    name: Frontend SonarQube Cloud analysis
+    needs: tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Download frontend analysis inputs
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: frontend-sonar-inputs
+          path: .
+
+      - name: Verify downloaded LCOV report
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          test -f front/coverage/microcrm/lcov.info
+          echo "LCOV report successfully downloaded."
+
+      - name: SonarQube Cloud analysis
+        uses: SonarSource/sonarqube-scan-action@fd88b7d7ccbaefd23d8f36f73b59db7a3d246602 # v6.0.0
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN_FRONT }}
+          SONAR_HOST_URL: https://sonarcloud.io
+        with:
+          projectBaseDir: front
+          args: >
+            -Dsonar.qualitygate.wait=true

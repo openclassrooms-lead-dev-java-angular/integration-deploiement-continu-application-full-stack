@@ -76,3 +76,7 @@ tasks.named('jacocoTestReport') {
 		csv.required = false
 	}
 }
+
+dependencyLocking {
+	lockAllConfigurations()
+}

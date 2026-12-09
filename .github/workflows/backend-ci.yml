@@ -1,0 +1,97 @@
+name: Backend - CI
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: Backend tests and JaCoCo
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Set up Java 17
+        uses: ./.github/actions/setup-java
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@af1da67850ed9a4cedd57bfd976089dd991e2582 # v4.0.0
+
+      - name: Run backend tests and generate JaCoCo report
+        working-directory: back
+        run: |
+          chmod +x ./gradlew
+          ./gradlew clean test jacocoTestReport --no-daemon
+
+      - name: Verify backend reports and compiled classes
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          test -d back/build/classes/java/main
+          test -f back/build/reports/jacoco/test/jacocoTestReport.xml
+
+          echo "=== JUnit reports ==="
+          find back/build/test-results/test -type f -name '*.xml' -print
+
+          echo "=== JaCoCo report ==="
+          ls -lh back/build/reports/jacoco/test/jacocoTestReport.xml
+
+      - name: Upload backend analysis inputs
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: backend-sonar-inputs
+          path: |
+            back/build/classes/java/main/
+            back/build/classes/java/test/
+            back/build/test-results/test/
+            back/build/reports/jacoco/test/jacocoTestReport.xml
+          if-no-files-found: error
+          retention-days: 1
+
+  sonarqube:
+    name: Backend SonarQube Cloud analysis
+    needs: tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Java 17
+        uses: ./.github/actions/setup-java
+
+      - name: Download backend analysis inputs
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: backend-sonar-inputs
+          path: .
+
+      - name: Verify downloaded backend analysis inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          test -d back/build/classes/java/main
+          test -f back/build/reports/jacoco/test/jacocoTestReport.xml
+
+          echo "Backend analysis inputs successfully downloaded."
+
+      - name: SonarQube Cloud analysis
+        uses: SonarSource/sonarqube-scan-action@fd88b7d7ccbaefd23d8f36f73b59db7a3d246602 # v6.0.0
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN_BACK }}
+          SONAR_HOST_URL: https://sonarcloud.io
+        with:
+          projectBaseDir: back
+          args: >
+            -Dsonar.qualitygate.wait=true
