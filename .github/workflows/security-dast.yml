@@ -64,10 +64,10 @@ jobs:
       # ----------------------------------------
 
       - name: Generate security Docker Compose
+        shell: bash
         run: |
           cat > "$RUNNER_TEMP/compose.security.yml" <<EOF
           services:
-
             microcrm-back:
               container_name: microcrm-back
               build:
@@ -94,7 +94,7 @@ jobs:
                 - microcrm-api-network
                 - microcrm-front-network
 
-           networks:
+          networks:
             microcrm-front-network:
               name: microcrm-front-network
               driver: bridge
