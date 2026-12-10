@@ -55,6 +55,16 @@ jobs:
           path: ~/.gradle/dependency-check-data
           key: dependency-check-nvd-${{ runner.os }}-v1
 
+      - name: Purge Dependency Check database
+        working-directory: back
+        run: ./gradlew dependencyCheckPurge
+
+      - name: Run OWASP Dependency Check
+        working-directory: back
+        env:
+          NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
+        run: ./gradlew dependencyCheckAnalyze
+
       - name: Run OWASP Dependency-Check
         working-directory: back
         env:
