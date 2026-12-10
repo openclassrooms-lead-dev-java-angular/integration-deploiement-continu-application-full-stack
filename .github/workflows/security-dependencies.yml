@@ -1,0 +1,112 @@
+name: MicroCRM - Dependency Security
+
+on:
+  push:
+    branches:
+      - main
+      - develop
+      - preprod
+
+  pull_request:
+    branches:
+      - main
+      - develop
+      - preprod
+
+  schedule:
+    - cron: '30 3 * * *'
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-dependencies-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+
+  # ==========================================
+  # JOB 1 - OWASP DEPENDENCY-CHECK
+  # ==========================================
+
+  dependency-check:
+    name: OWASP Dependency-Check
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Java 17
+        uses: $/.github/actions/setup-java
+
+      - name: Cache OWASP Dependency-Check data
+        uses: actions/cache@v4
+        with:
+          path: ~/.gradle/dependency-check-data
+          key: dependency-check-nvd-${{ runner.os }}-v1
+
+      - name: Purge Dependency Check database
+        working-directory: back
+        run: ./gradlew dependencyCheckPurge
+
+      - name: Run OWASP Dependency Check
+        working-directory: back
+        env:
+          NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
+        run: ./gradlew dependencyCheckAnalyze
+
+      - name: Upload Dependency-Check report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: dependency-check-report
+          path: back/build/reports/dependency-check/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # ==========================================
+  # JOB 2 - TRIVY
+  # ==========================================
+
+  trivy:
+    name: Trivy - Vulnerability & Misconfiguration Scan
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Run Trivy filesystem scan
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,misconfig
+          severity: HIGH,CRITICAL
+          ignore-unfixed: false
+          format: json
+          output: trivy-results.json
+          exit-code: '0'
+
+      - name: Upload Trivy report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: trivy-security-report
+          path: trivy-results.json
+          if-no-files-found: ignore
+          retention-days: 7
