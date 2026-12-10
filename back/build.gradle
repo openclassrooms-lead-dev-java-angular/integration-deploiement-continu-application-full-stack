@@ -93,3 +93,6 @@ dependencyCheck {
 		apiKey = System.getenv('NVD_API_KEY') ?: ''
 	}
 }
+
+// Temporary security override for embedded Tomcat
+ext['tomcat.version'] = '10.1.62'
