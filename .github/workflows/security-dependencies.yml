@@ -6,8 +6,6 @@ on:
       - main
       - develop
       - preprod
-      - ci/setup-github-actions
-
 
   pull_request:
     branches:
