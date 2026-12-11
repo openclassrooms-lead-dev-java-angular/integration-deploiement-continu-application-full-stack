@@ -5,6 +5,9 @@ FROM node:20-bookworm-slim
 
 WORKDIR /app
 
+RUN chown node:node /app
+
+# Non root privilèges execution
 USER node
 
 COPY --chown=node:node package*.json ./
