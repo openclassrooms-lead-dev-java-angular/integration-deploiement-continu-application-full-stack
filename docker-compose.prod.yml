@@ -1,4 +1,5 @@
 services:
+
   microcrm-back:
     container_name: microcrm-back
     image: microcrm-back:local
@@ -21,6 +22,8 @@ services:
     ports:
       - "80:80"
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     depends_on:
       - microcrm-back
     networks:
