@@ -3,7 +3,7 @@ filebeat.inputs:
     id: microcrm-docker-logs
     enabled: true
     paths:
-      - /var/lib/docker/containers/*/*.log
+      - /var/lib/docker/containers/*/*-json.log
 
     parsers:
       - container:

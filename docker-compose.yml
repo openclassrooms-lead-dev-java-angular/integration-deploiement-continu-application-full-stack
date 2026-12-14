@@ -10,6 +10,7 @@ services:
     volumes:
       - ./back/src:/app/src
       - gradle-cache:/home/gradle/.gradle
+      - ./logs:/app/logs
     environment:
       - SPRING_PROFILES_ACTIVE=dev
     restart: unless-stopped

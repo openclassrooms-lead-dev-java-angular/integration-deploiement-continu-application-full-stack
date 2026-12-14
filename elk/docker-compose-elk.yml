@@ -1,4 +1,5 @@
 services:
+
   elasticsearch:
     image: docker.elastic.co/elasticsearch/elasticsearch:8.19.26
     container_name: microcrm-elasticsearch
@@ -63,6 +64,7 @@ services:
       - /var/lib/docker/containers:/var/lib/docker/containers:ro
       - /var/run/docker.sock:/var/run/docker.sock:ro
       - filebeat-data:/usr/share/filebeat/data
+      - ./logs:/logs:ro
     networks:
       - elk
     depends_on:
