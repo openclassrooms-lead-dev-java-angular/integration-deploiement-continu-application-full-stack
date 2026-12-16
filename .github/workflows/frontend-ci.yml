@@ -77,7 +77,7 @@ jobs:
 
           echo "Frontend artifact content:"
           find . -type f | sort
-      
+          
           echo "Checking LCOV report:"
           find . -name "lcov.info"
 

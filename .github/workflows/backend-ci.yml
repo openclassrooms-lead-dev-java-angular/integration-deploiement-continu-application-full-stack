@@ -85,10 +85,10 @@ jobs:
 
           echo "Backend artifact content:"
           find . -type f | sort
-      
+          
           echo "Checking JaCoCo report:"
           find . -name "jacocoTestReport.xml"
-      
+          
           echo "Checking compiled classes:"
           find . -path "*/classes/java/main" -type d
 

@@ -6,6 +6,7 @@ on:
       - main
       - develop
       - preprod
+      - feature/elk-monitoring
 
   pull_request:
     branches:
@@ -98,9 +99,10 @@ jobs:
       - release
 
     # Build:
-    # - Push on develop, preprod
+    # - Push on develop, preprod and ci/setup-github-actions
     # - Push on main only if Semantic Release created a release
     # - PR preprod -> main: build without publishing
+
     if: >-
       always() &&
       needs.backend-ci.result == 'success' &&
@@ -111,6 +113,7 @@ jobs:
           (
             github.ref == 'refs/heads/develop' ||
             github.ref == 'refs/heads/preprod' ||
+            github.ref == 'refs/heads/ci/setup-github-actions' ||
             (
               github.ref == 'refs/heads/main' &&
               needs.release.result == 'success'
