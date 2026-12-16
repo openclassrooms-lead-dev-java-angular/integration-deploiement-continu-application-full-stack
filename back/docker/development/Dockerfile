@@ -3,9 +3,9 @@
 # ==================================================
 FROM gradle:jdk17
 
-WORKDIR /src
+WORKDIR /app
 
-
+RUN chown gradle:gradle /app
 
 # Gradle files copy for prepare dependencies
 COPY --chown=gradle:gradle gradlew ./
@@ -13,16 +13,13 @@ COPY --chown=gradle:gradle gradle ./gradle
 COPY --chown=gradle:gradle build.gradle ./
 COPY --chown=gradle:gradle settings.gradle ./
 
-# Normalize line endings and grant execution permission
-RUN sed -i 's/\r$//' ./gradlew \
-    && chmod +x ./gradlew \
-    && chown -R gradle:gradle /src
+RUN sed -i 's/\r$//' ./gradlew
+RUN chmod +x ./gradlew
 
-# Copy application sources
-COPY --chown=gradle:gradle src ./src
-
-# Run as non-root user
 USER gradle
+
+# Source code copy
+COPY --chown=gradle:gradle src ./src
 
 # Spring Boot Port
 EXPOSE 8080
