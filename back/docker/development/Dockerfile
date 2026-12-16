@@ -3,9 +3,9 @@
 # ==================================================
 FROM gradle:jdk17
 
-WORKDIR /src
+WORKDIR /app
 
-USER gradle
+RUN chown gradle:gradle /app
 
 # Gradle files copy for prepare dependencies
 COPY --chown=gradle:gradle gradlew ./
@@ -16,8 +16,10 @@ COPY --chown=gradle:gradle settings.gradle ./
 RUN sed -i 's/\r$//' ./gradlew
 RUN chmod +x ./gradlew
 
+USER gradle
+
 # Source code copy
-COPY src ./src
+COPY --chown=gradle:gradle src ./src
 
 # Spring Boot Port
 EXPOSE 8080

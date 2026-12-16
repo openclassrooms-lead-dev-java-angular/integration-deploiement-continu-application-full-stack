@@ -10,9 +10,15 @@ services:
     volumes:
       - ./back/src:/app/src
       - gradle-cache:/home/gradle/.gradle
+      - ./logs:/app/logs
     environment:
       - SPRING_PROFILES_ACTIVE=dev
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
 
   microcrm-front:
@@ -25,6 +31,11 @@ services:
     ports:
       - "4200:4200"
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
 volumes:
   gradle-cache:

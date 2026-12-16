@@ -94,3 +94,5 @@ $RECYCLE.BIN/
 # ==========================================
 
 node_modules
+/logs/backend.2026-12-11.0.json
+/logs/backend.json
