@@ -105,20 +105,45 @@ jobs:
           name: backend-sonar-inputs
           path: back
 
+#      - name: Verify downloaded backend analysis inputs
+#        shell: bash
+#        run: |
+#          set -euxo pipefail
+#
+#          echo "Backend artifact content:"
+#          find . -type f | sort
+#
+#          echo "Checking JaCoCo report:"
+#          find . -name "jacocoTestReport.xml"
+#
+#          echo "Checking compiled classes:"
+#          find . -path "*/classes/java/main" -type d
+
       - name: Verify downloaded backend analysis inputs
         shell: bash
         run: |
-          set -euxo pipefail
-
-          echo "Backend artifact content:"
-          find . -type f | sort
-          
-          echo "Checking JaCoCo report:"
-          find . -name "jacocoTestReport.xml"
-          
-          echo "Checking compiled classes:"
-          find . -path "*/classes/java/main" -type d
-
+          set -euo pipefail
+      
+          echo "=== JaCoCo report ==="
+          ls -lh back/reports/jacoco/test/jacocoTestReport.xml
+      
+          echo "=== JaCoCo counters after artifact download ==="
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+      
+          report = "back/reports/jacoco/test/jacocoTestReport.xml"
+          root = ET.parse(report).getroot()
+      
+          for counter in root.findall("counter"):
+              print(
+                  f"{counter.attrib['type']}: "
+                  f"covered={counter.attrib['covered']}, "
+                  f"missed={counter.attrib['missed']}"
+              )
+          PY
+      
+          echo "=== Compiled classes ==="
+          find back/classes/java/main -type f -name "*.class" | head -20
 
       - name: SonarQube Cloud analysis
         uses: SonarSource/sonarqube-scan-action@fd88b7d7ccbaefd23d8f36f73b59db7a3d246602 # v6.0.0
