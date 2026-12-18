@@ -92,8 +92,8 @@ jobs:
   build:
     name: Build and publish Docker images
     needs:
-      - test
-      - sonarqube
+      - backend-ci
+      - frontend-ci
       - release
 
     # Build:
