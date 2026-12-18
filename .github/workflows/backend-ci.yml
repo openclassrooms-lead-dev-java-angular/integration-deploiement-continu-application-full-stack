@@ -105,6 +105,16 @@ jobs:
           name: backend-sonar-inputs
           path: back
 
+      - name: Inspect JaCoCo source mapping
+        shell: bash
+        run: |
+          echo "=== Java source files ==="
+          find back/src/main/java -name "*.java"
+          
+          echo "=== JaCoCo packages, source files and line counters ==="
+          grep -E '<package |<sourcefile |<counter type="LINE"' \
+            back/reports/jacoco/test/jacocoTestReport.xml
+
 #      - name: Verify downloaded backend analysis inputs
 #        shell: bash
 #        run: |
