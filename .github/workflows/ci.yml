@@ -6,6 +6,7 @@ on:
       - main
       - develop
       - preprod
+      - feature/docker-containerization
 
   pull_request:
     branches:
