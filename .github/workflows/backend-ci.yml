@@ -182,6 +182,7 @@ jobs:
           projectBaseDir: back
           args: >
             -Dsonar.qualitygate.wait=true
+            -Dsonar.verbose=true
             -Dsonar.java.binaries=classes/java/main
             -Dsonar.java.test.binaries=classes/java/test
             -Dsonar.coverage.jacoco.xmlReportPaths=reports/jacoco/test/jacocoTestReport.xml
