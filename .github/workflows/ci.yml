@@ -6,6 +6,7 @@ on:
       - main
       - develop
       - preprod
+      - feature/elk-monitoring
 
   pull_request:
     branches:
