@@ -192,6 +192,12 @@ jobs:
           echo "=== JaCoCo source files ==="
           grep -E '<sourcefile name=' reports/jacoco/test/jacocoTestReport.xml
 
+      - name: Check Java and Gradle versions
+        working-directory: back
+        run: |
+          java -version
+          ./gradlew --version
+
       - name: SonarQube Cloud analysis
         uses: SonarSource/sonarqube-scan-action@fd88b7d7ccbaefd23d8f36f73b59db7a3d246602 # v6.0.0
         env:
