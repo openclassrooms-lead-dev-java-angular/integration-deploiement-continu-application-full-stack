@@ -96,26 +96,32 @@ jobs:
       - sonarqube
       - release
 
+    # Build:
+    # - Push on develop, preprod and ci/setup-github-actions
+    # - Push on main only if Semantic Release created a release
+    # - PR preprod -> main: build without publishing
+
     if: >-
       always() &&
-      needs.test.result == 'success' &&
-      needs.sonarqube.result == 'success' &&
+      needs.backend-ci.result == 'success' &&
+      needs.frontend-ci.result == 'success' &&
       (
-        (
-          github.event_name == 'pull_request' &&
-          contains(fromJSON('["main","develop","preprod"]'), github.base_ref)
-        ) ||
         (
           github.event_name == 'push' &&
           (
             github.ref == 'refs/heads/develop' ||
             github.ref == 'refs/heads/preprod' ||
+            github.ref == 'refs/heads/ci/setup-github-actions' ||
             (
               github.ref == 'refs/heads/main' &&
-              needs.release.result == 'success' &&
-              needs.release.outputs.version != ''
+              needs.release.result == 'success'
             )
           )
+        ) ||
+        (
+          github.event_name == 'pull_request' &&
+          github.event.pull_request.head.ref == 'preprod' &&
+          github.event.pull_request.base.ref == 'main'
         )
       )
 
