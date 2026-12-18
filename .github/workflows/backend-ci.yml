@@ -32,6 +32,32 @@ jobs:
           ./gradlew dependencies --write-locks --no-daemon
           ./gradlew clean test jacocoTestReport --no-daemon
 
+
+      - name: Inspect JaCoCo coverage counters
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+
+          report = "back/build/reports/jacoco/test/jacocoTestReport.xml"
+          root = ET.parse(report).getroot()
+
+          print("=== JaCoCo coverage summary ===")
+
+          for counter in root.findall("counter"):
+              missed = int(counter.attrib["missed"])
+              covered = int(counter.attrib["covered"])
+              total = missed + covered
+              percentage = (covered / total * 100) if total else 0
+
+              print(
+                  f"{counter.attrib['type']}: "
+                  f"covered={covered}, "
+                  f"missed={missed}, "
+                  f"coverage={percentage:.2f}%"
+              )
+          PY
+
       - name: Verify backend reports and compiled classes
         shell: bash
         run: |
@@ -93,24 +119,6 @@ jobs:
           echo "Checking compiled classes:"
           find . -path "*/classes/java/main" -type d
 
-      - name: Inspect JaCoCo coverage counters
-        shell: bash
-        run: |
-          python3 - <<'PY'
-          import xml.etree.ElementTree as ET
-
-          report = "back/build/reports/jacoco/test/jacocoTestReport.xml"
-          root = ET.parse(report).getroot()
-
-          print("=== JaCoCo coverage summary ===")
-          for counter in root.findall("counter"):
-              print(
-                  f"{counter.attrib['type']}: "
-                  f"missed={counter.attrib['missed']}, "
-                  f"covered={counter.attrib['covered']}"
-              )
-          PY
-          
 
       - name: SonarQube Cloud analysis
         uses: SonarSource/sonarqube-scan-action@fd88b7d7ccbaefd23d8f36f73b59db7a3d246602 # v6.0.0
