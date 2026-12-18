@@ -173,6 +173,25 @@ jobs:
           echo "=== Compiled classes ==="
           find back/classes/java/main -type f -name "*.class" | head -20
 
+      - name: Debug SonarQube source and coverage paths
+        working-directory: back
+        shell: bash
+        run: |
+          echo "=== Main sources ==="
+          find src/main/java -type f -name "*.java"
+
+          echo "=== Test sources ==="
+          find src/test/java -type f -name "*.java"
+
+          echo "=== Compiled main classes ==="
+          find classes/java/main -type f -name "*.class"
+
+          echo "=== Compiled test classes ==="
+          find classes/java/test -type f -name "*.class"
+
+          echo "=== JaCoCo source files ==="
+          grep -E '<sourcefile name=' reports/jacoco/test/jacocoTestReport.xml
+
       - name: SonarQube Cloud analysis
         uses: SonarSource/sonarqube-scan-action@fd88b7d7ccbaefd23d8f36f73b59db7a3d246602 # v6.0.0
         env:
