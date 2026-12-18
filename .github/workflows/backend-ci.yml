@@ -108,12 +108,30 @@ jobs:
       - name: Inspect JaCoCo source mapping
         shell: bash
         run: |
-          echo "=== Java source files ==="
-          find back/src/main/java -name "*.java"
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
           
-          echo "=== JaCoCo packages, source files and line counters ==="
-          grep -E '<package |<sourcefile |<counter type="LINE"' \
-            back/reports/jacoco/test/jacocoTestReport.xml
+          report = ET.parse(
+              "back/reports/jacoco/test/jacocoTestReport.xml"
+          ).getroot()
+          
+          for package in report.findall("package"):
+              print(f"\nPACKAGE: {package.attrib['name']}")
+          
+              for source in package.findall("sourcefile"):
+                  counters = {
+                      counter.attrib["type"]: counter.attrib
+                      for counter in source.findall("counter")
+                  }
+          
+                  line = counters.get("LINE", {})
+          
+                  print(
+                      f"{source.attrib['name']}: "
+                      f"covered={line.get('covered', '0')}, "
+                      f"missed={line.get('missed', '0')}"
+                  )
+          PY
 
 #      - name: Verify downloaded backend analysis inputs
 #        shell: bash
