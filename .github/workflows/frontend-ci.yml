@@ -45,6 +45,13 @@ jobs:
           ls -lh front/coverage/microcrm/lcov.info
           echo "LCOV report successfully generated."
 
+      - name: Normalize LCOV source paths
+        shell: bash
+        run: |
+          sed -i 's#\\#/#g' front/coverage/microcrm/lcov.info
+          echo "Normalized LCOV source paths:"
+          head -10 front/coverage/microcrm/lcov.info
+
       - name: Upload frontend analysis inputs
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
