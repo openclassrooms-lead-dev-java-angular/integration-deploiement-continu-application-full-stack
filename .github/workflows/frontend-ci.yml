@@ -89,6 +89,22 @@ jobs:
           name: frontend-sonar-inputs
           path: front/coverage/microcrm
 
+      - name: Verify LCOV source files
+        working-directory: front
+        shell: bash
+        run: |
+          echo "Checking LCOV source files against project files"
+          
+          while IFS= read -r source; do
+            file="${source#SF:}"
+          
+            if [ -f "$file" ]; then
+              echo "OK: $file"
+            else
+              echo "MISSING: $file"
+            fi
+          done < <(grep '^SF:' coverage/microcrm/lcov.info)
+
       - name: Verify downloaded LCOV report
         shell: bash
         run: |
