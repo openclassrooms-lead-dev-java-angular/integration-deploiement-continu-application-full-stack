@@ -52,6 +52,14 @@ jobs:
           echo "Normalized LCOV source paths:"
           head -10 front/coverage/microcrm/lcov.info
 
+
+      - name: Verify normalized LCOV paths
+        run: |
+          echo "LCOV source paths:"
+          grep '^SF:' front/coverage/microcrm/lcov.info | head -15
+          echo "Number of source files:"
+          grep -c '^SF:' front/coverage/microcrm/lcov.info
+
       - name: Upload frontend analysis inputs
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
