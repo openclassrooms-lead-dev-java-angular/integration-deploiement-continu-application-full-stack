@@ -32,6 +32,32 @@ jobs:
           ./gradlew dependencies --write-locks --no-daemon
           ./gradlew clean test jacocoTestReport --no-daemon
 
+
+      - name: Inspect JaCoCo coverage counters
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+
+          report = "back/build/reports/jacoco/test/jacocoTestReport.xml"
+          root = ET.parse(report).getroot()
+
+          print("=== JaCoCo coverage summary ===")
+
+          for counter in root.findall("counter"):
+              missed = int(counter.attrib["missed"])
+              covered = int(counter.attrib["covered"])
+              total = missed + covered
+              percentage = (covered / total * 100) if total else 0
+
+              print(
+                  f"{counter.attrib['type']}: "
+                  f"covered={covered}, "
+                  f"missed={missed}, "
+                  f"coverage={percentage:.2f}%"
+              )
+          PY
+
       - name: Verify backend reports and compiled classes
         shell: bash
         run: |
@@ -79,30 +105,119 @@ jobs:
           name: backend-sonar-inputs
           path: back
 
+      - name: Inspect JaCoCo source mapping
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          
+          report = ET.parse(
+              "back/reports/jacoco/test/jacocoTestReport.xml"
+          ).getroot()
+          
+          for package in report.findall("package"):
+              print(f"\nPACKAGE: {package.attrib['name']}")
+          
+              for source in package.findall("sourcefile"):
+                  counters = {
+                      counter.attrib["type"]: counter.attrib
+                      for counter in source.findall("counter")
+                  }
+          
+                  line = counters.get("LINE", {})
+          
+                  print(
+                      f"{source.attrib['name']}: "
+                      f"covered={line.get('covered', '0')}, "
+                      f"missed={line.get('missed', '0')}"
+                  )
+          PY
+
+#      - name: Verify downloaded backend analysis inputs
+#        shell: bash
+#        run: |
+#          set -euxo pipefail
+#
+#          echo "Backend artifact content:"
+#          find . -type f | sort
+#
+#          echo "Checking JaCoCo report:"
+#          find . -name "jacocoTestReport.xml"
+#
+#          echo "Checking compiled classes:"
+#          find . -path "*/classes/java/main" -type d
+
       - name: Verify downloaded backend analysis inputs
         shell: bash
         run: |
-          set -euxo pipefail
+          set -euo pipefail
+      
+          echo "=== JaCoCo report ==="
+          ls -lh back/reports/jacoco/test/jacocoTestReport.xml
+      
+          echo "=== JaCoCo counters after artifact download ==="
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+      
+          report = "back/reports/jacoco/test/jacocoTestReport.xml"
+          root = ET.parse(report).getroot()
+      
+          for counter in root.findall("counter"):
+              print(
+                  f"{counter.attrib['type']}: "
+                  f"covered={counter.attrib['covered']}, "
+                  f"missed={counter.attrib['missed']}"
+              )
+          PY
+      
+          echo "=== Compiled classes ==="
+          find back/classes/java/main -type f -name "*.class" | head -20
 
-          echo "Backend artifact content:"
-          find . -type f | sort
-          
-          echo "Checking JaCoCo report:"
-          find . -name "jacocoTestReport.xml"
-          
-          echo "Checking compiled classes:"
-          find . -path "*/classes/java/main" -type d
+      - name: Debug SonarQube source and coverage paths
+        working-directory: back
+        shell: bash
+        run: |
+          echo "=== Main sources ==="
+          find src/main/java -type f -name "*.java"
+
+          echo "=== Test sources ==="
+          find src/test/java -type f -name "*.java"
+
+          echo "=== Compiled main classes ==="
+          find classes/java/main -type f -name "*.class"
+
+          echo "=== Compiled test classes ==="
+          find classes/java/test -type f -name "*.class"
+
+          echo "=== JaCoCo source files ==="
+          grep -E '<sourcefile name=' reports/jacoco/test/jacocoTestReport.xml
+
+      - name: Check Java and Gradle versions
+        working-directory: back
+        run: |
+          java -version
+          ./gradlew --version
+
 
       - name: SonarQube Cloud analysis
-        uses: SonarSource/sonarqube-scan-action@fd88b7d7ccbaefd23d8f36f73b59db7a3d246602 # v6.0.0
+        working-directory: back
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-          SONAR_HOST_URL: https://sonarcloud.io
-        with:
-          projectBaseDir: back
-          args: >
-            -Dsonar.qualitygate.wait=true
-            -Dsonar.java.binaries=classes/java/main
-            -Dsonar.java.test.binaries=classes/java/test
-            -Dsonar.coverage.jacoco.xmlReportPaths=reports/jacoco/test/jacocoTestReport.xml
-            -Dsonar.junit.reportPaths=test-results/test
+        run: |
+          chmod +x ./gradlew
+          ./gradlew sonar --no-daemon --info
+
+#      - name: SonarQube Cloud analysis
+#        uses: SonarSource/sonarqube-scan-action@fd88b7d7ccbaefd23d8f36f73b59db7a3d246602 # v6.0.0
+#        env:
+#          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+#          SONAR_HOST_URL: https://sonarcloud.io
+#        with:
+#          projectBaseDir: back
+#          args: >
+#            -Dsonar.qualitygate.wait=true
+#            -Dsonar.verbose=true
+#            -Dsonar.java.binaries=classes/java/main
+#            -Dsonar.java.test.binaries=classes/java/test
+#            -Dsonar.coverage.jacoco.xmlReportPaths=reports/jacoco/test/jacocoTestReport.xml
+#            -Dsonar.junit.reportPaths=test-results/test
