@@ -52,6 +52,28 @@ jobs:
           echo "Normalized LCOV source paths:"
           head -10 front/coverage/microcrm/lcov.info
 
+      - name: Summarize LCOV coverage
+        shell: bash
+        run: |
+          awk '
+            /^SF:/ {
+              file = substr($0, 4)
+            }
+            /^DA:/ {
+              split(substr($0, 4), values, ",")
+              total[file]++
+              if (values[2] > 0) {
+                covered[file]++
+              }
+            }
+            END {
+              print "LCOV coverage summary:"
+              for (file in total) {
+                printf "%s: %d/%d lines covered\n", \
+                  file, covered[file], total[file]
+              }
+            }
+          ' front/coverage/microcrm/lcov.info
 
       - name: Verify normalized LCOV paths
         run: |
