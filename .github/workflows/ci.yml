@@ -92,7 +92,6 @@ jobs:
   # ==========================================
   build:
     name: Build and publish Docker images
-
     needs:
       - backend-ci
       - frontend-ci

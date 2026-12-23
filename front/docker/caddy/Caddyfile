@@ -7,7 +7,7 @@ http://:80 {
   encode gzip
 
   # Rerouting API requests to Spring Boot
-  @api path /organizations* /persons* /profile*
+  @api path /organizations* /persons* /profile* /actuator*
 
   handle @api {
     reverse_proxy microcrm-back:8080
