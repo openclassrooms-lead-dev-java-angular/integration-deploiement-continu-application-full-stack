@@ -6,7 +6,7 @@ on:
       - main
       - develop
       - preprod
-      - feature/docker-containerization
+      - feature/elk-monitoring
 
   pull_request:
     branches:
