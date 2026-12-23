@@ -103,7 +103,7 @@ jobs:
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: backend-sonar-inputs
-          path: back
+          path: back/build
 
       - name: Inspect JaCoCo source mapping
         shell: bash
@@ -133,19 +133,19 @@ jobs:
                   )
           PY
 
-#      - name: Verify downloaded backend analysis inputs
-#        shell: bash
-#        run: |
-#          set -euxo pipefail
-#
-#          echo "Backend artifact content:"
-#          find . -type f | sort
-#
-#          echo "Checking JaCoCo report:"
-#          find . -name "jacocoTestReport.xml"
-#
-#          echo "Checking compiled classes:"
-#          find . -path "*/classes/java/main" -type d
+      - name: Verify downloaded backend analysis inputs
+        shell: bash
+        run: |
+          set -euxo pipefail
+
+          echo "Backend artifact content:"
+          find . -type f | sort
+
+          echo "Checking JaCoCo report:"
+          find . -name "jacocoTestReport.xml"
+
+          echo "Checking compiled classes:"
+          find . -path "*/classes/java/main" -type d
 
       - name: Verify downloaded backend analysis inputs
         shell: bash

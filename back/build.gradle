@@ -51,8 +51,21 @@ test {
 // Sonar config
 sonar {
 	properties {
-		property 'sonar.projectKey', 'openclassrooms-lead-dev-java-angular_integration-deploiement-continu-application-full-stack'
+		property 'sonar.projectKey', 'backend-ci'
 		property 'sonar.organization', 'openclassrooms-lead-dev-java-angular'
+		property 'sonar.projectName', 'backend-ci'
+
+		// Java configuration
+		property 'sonar.java.source', '17'
+		property 'sonar.java.binaries', 'build/classes/java/main'
+		property 'sonar.java.test.binaries', 'build/classes/java/test'
+
+		// JUnit test reports
+		property 'sonar.junit.reportPaths', 'build/test-results/test'
+
+		// JaCoCo coverage report
+		property 'sonar.coverage.jacoco.xmlReportPaths',
+				'build/reports/jacoco/test/jacocoTestReport.xml'
 	}
 }
 
