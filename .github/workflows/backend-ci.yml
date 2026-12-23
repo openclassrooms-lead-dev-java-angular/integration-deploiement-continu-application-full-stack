@@ -110,22 +110,22 @@ jobs:
         run: |
           python3 - <<'PY'
           import xml.etree.ElementTree as ET
-          
+
           report = ET.parse(
-              "back/reports/jacoco/test/jacocoTestReport.xml"
+              "back/build/reports/jacoco/test/jacocoTestReport.xml"
           ).getroot()
-          
+
           for package in report.findall("package"):
               print(f"\nPACKAGE: {package.attrib['name']}")
-          
+
               for source in package.findall("sourcefile"):
                   counters = {
                       counter.attrib["type"]: counter.attrib
                       for counter in source.findall("counter")
                   }
-          
+
                   line = counters.get("LINE", {})
-          
+
                   print(
                       f"{source.attrib['name']}: "
                       f"covered={line.get('covered', '0')}, "
