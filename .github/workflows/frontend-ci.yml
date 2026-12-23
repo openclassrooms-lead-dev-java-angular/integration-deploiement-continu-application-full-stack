@@ -138,6 +138,16 @@ jobs:
           echo "Checking LCOV report:"
           find . -name "lcov.info"
 
+      - name: Debug GitHub context
+        shell: bash
+        run: |
+          echo "GITHUB_EVENT_NAME=$GITHUB_EVENT_NAME"
+          echo "GITHUB_REF=$GITHUB_REF"
+          echo "GITHUB_REF_NAME=$GITHUB_REF_NAME"
+          echo "GITHUB_HEAD_REF=${GITHUB_HEAD_REF:-}"
+          echo "GITHUB_BASE_REF=${GITHUB_BASE_REF:-}"
+          echo "GITHUB_SHA=$GITHUB_SHA"
+
       - name: SonarQube Cloud analysis
         uses: SonarSource/sonarqube-scan-action@fd88b7d7ccbaefd23d8f36f73b59db7a3d246602 # v6.0.0
         env:
