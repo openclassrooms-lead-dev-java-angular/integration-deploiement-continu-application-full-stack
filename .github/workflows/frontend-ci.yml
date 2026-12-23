@@ -138,6 +138,17 @@ jobs:
           echo "Checking LCOV report:"
           find . -name "lcov.info"
 
+      - name: Inspect person details LCOV
+        shell: bash
+        run: |
+          awk '
+            /^SF:src\/app\/person-details\/person-details.component.ts$/ {
+              show = 1
+            }
+            show { print }
+            show && /^end_of_record$/ { exit }
+          ' front/coverage/microcrm/lcov.info
+
       - name: Debug GitHub context
         shell: bash
         run: |
