@@ -14,7 +14,6 @@ jobs:
     name: Frontend build, tests and LCOV
     runs-on: ubuntu-latest
 
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -22,7 +21,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Node.js
-        uses: $/.github/actions/setup-node
+        uses: ./.github/actions/setup-node
 
       - name: Install frontend dependencies
         working-directory: front
@@ -36,51 +35,23 @@ jobs:
         working-directory: front
         run: ./node_modules/.bin/ng test --watch=false --browsers=ChromeHeadless --code-coverage
 
-      - name: Verify frontend LCOV report
+      - name: Normalize and verify LCOV report
         shell: bash
         run: |
           set -euo pipefail
 
-          test -f front/coverage/microcrm/lcov.info
-          ls -lh front/coverage/microcrm/lcov.info
-          echo "LCOV report successfully generated."
+          REPORT="front/coverage/microcrm/lcov.info"
 
-      - name: Normalize LCOV source paths
-        shell: bash
-        run: |
-          sed -i 's#\\#/#g' front/coverage/microcrm/lcov.info
-          echo "Normalized LCOV source paths:"
-          head -10 front/coverage/microcrm/lcov.info
+          test -s "$REPORT"
 
-      - name: Summarize LCOV coverage
-        shell: bash
-        run: |
-          awk '
-            /^SF:/ {
-              file = substr($0, 4)
-            }
-            /^DA:/ {
-              split(substr($0, 4), values, ",")
-              total[file]++
-              if (values[2] > 0) {
-                covered[file]++
-              }
-            }
-            END {
-              print "LCOV coverage summary:"
-              for (file in total) {
-                printf "%s: %d/%d lines covered\n", \
-                  file, covered[file], total[file]
-              }
-            }
-          ' front/coverage/microcrm/lcov.info
+          # Normalize Windows path separators
+          sed -i 's#\\#/#g' "$REPORT"
 
-      - name: Verify normalized LCOV paths
-        run: |
-          echo "LCOV source paths:"
-          grep '^SF:' front/coverage/microcrm/lcov.info | head -15
-          echo "Number of source files:"
-          grep -c '^SF:' front/coverage/microcrm/lcov.info
+          # Ensure the report contains source files and coverage data
+          grep -q '^SF:' "$REPORT"
+          grep -q '^DA:' "$REPORT"
+
+          echo "LCOV report successfully generated and validated."
 
       - name: Upload frontend analysis inputs
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -102,62 +73,32 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Set up Node.js
-        uses: $/.github/actions/setup-node
-
       - name: Download frontend analysis inputs
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: frontend-sonar-inputs
           path: front/coverage/microcrm
 
-      - name: Verify LCOV source files
+      - name: Verify LCOV report and source mapping
         working-directory: front
         shell: bash
         run: |
-          echo "Checking LCOV source files against project files"
-          
+          set -euo pipefail
+
+          REPORT="coverage/microcrm/lcov.info"
+
+          test -s "$REPORT"
+
           while IFS= read -r source; do
             file="${source#SF:}"
-          
-            if [ -f "$file" ]; then
-              echo "OK: $file"
-            else
-              echo "MISSING: $file"
+
+            if [ ! -f "$file" ]; then
+              echo "::error::LCOV source file not found: $file"
+              exit 1
             fi
-          done < <(grep '^SF:' coverage/microcrm/lcov.info)
+          done < <(grep '^SF:' "$REPORT")
 
-      - name: Verify downloaded LCOV report
-        shell: bash
-        run: |
-          set -euxo pipefail
-
-          echo "Frontend artifact content:"
-          find . -type f | sort
-          
-          echo "Checking LCOV report:"
-          find . -name "lcov.info"
-
-      - name: Inspect person details LCOV
-        shell: bash
-        run: |
-          awk '
-            /^SF:src\/app\/person-details\/person-details.component.ts$/ {
-              show = 1
-            }
-            show { print }
-            show && /^end_of_record$/ { exit }
-          ' front/coverage/microcrm/lcov.info
-
-      - name: Debug GitHub context
-        shell: bash
-        run: |
-          echo "GITHUB_EVENT_NAME=$GITHUB_EVENT_NAME"
-          echo "GITHUB_REF=$GITHUB_REF"
-          echo "GITHUB_REF_NAME=$GITHUB_REF_NAME"
-          echo "GITHUB_HEAD_REF=${GITHUB_HEAD_REF:-}"
-          echo "GITHUB_BASE_REF=${GITHUB_BASE_REF:-}"
-          echo "GITHUB_SHA=$GITHUB_SHA"
+          echo "LCOV report and source mapping validated."
 
       - name: SonarQube Cloud analysis
         uses: SonarSource/sonarqube-scan-action@fd88b7d7ccbaefd23d8f36f73b59db7a3d246602 # v6.0.0
@@ -168,4 +109,3 @@ jobs:
           projectBaseDir: front
           args: >
             -Dsonar.qualitygate.wait=true
-            -Dsonar.verbose=true
