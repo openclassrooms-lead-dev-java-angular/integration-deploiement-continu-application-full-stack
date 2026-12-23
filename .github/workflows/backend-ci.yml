@@ -151,17 +151,17 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-      
+
           echo "=== JaCoCo report ==="
-          ls -lh back/reports/jacoco/test/jacocoTestReport.xml
-      
+          ls -lh back/build/reports/jacoco/test/jacocoTestReport.xml
+
           echo "=== JaCoCo counters after artifact download ==="
           python3 - <<'PY'
           import xml.etree.ElementTree as ET
-      
-          report = "back/reports/jacoco/test/jacocoTestReport.xml"
+
+          report = "back/build/reports/jacoco/test/jacocoTestReport.xml"
           root = ET.parse(report).getroot()
-      
+
           for counter in root.findall("counter"):
               print(
                   f"{counter.attrib['type']}: "
@@ -169,28 +169,31 @@ jobs:
                   f"missed={counter.attrib['missed']}"
               )
           PY
-      
+
           echo "=== Compiled classes ==="
-          find back/classes/java/main -type f -name "*.class" | head -20
-
-      - name: Debug SonarQube source and coverage paths
-        working-directory: back
-        shell: bash
-        run: |
-          echo "=== Main sources ==="
-          find src/main/java -type f -name "*.java"
-
-          echo "=== Test sources ==="
-          find src/test/java -type f -name "*.java"
-
-          echo "=== Compiled main classes ==="
-          find classes/java/main -type f -name "*.class"
+          find back/build/classes/java/main -type f -name "*.class" | head -20
 
           echo "=== Compiled test classes ==="
-          find classes/java/test -type f -name "*.class"
+          find back/build/classes/java/test -type f -name "*.class" | head -20
 
-          echo "=== JaCoCo source files ==="
-          grep -E '<sourcefile name=' reports/jacoco/test/jacocoTestReport.xml
+#      - name: Debug SonarQube source and coverage paths
+#        working-directory: back
+#        shell: bash
+#        run: |
+#          echo "=== Main sources ==="
+#          find src/main/java -type f -name "*.java"
+#
+#          echo "=== Test sources ==="
+#          find src/test/java -type f -name "*.java"
+#
+#          echo "=== Compiled main classes ==="
+#          find classes/java/main -type f -name "*.class"
+#
+#          echo "=== Compiled test classes ==="
+#          find classes/java/test -type f -name "*.class"
+#
+#          echo "=== JaCoCo source files ==="
+#          grep -E '<sourcefile name=' reports/jacoco/test/jacocoTestReport.xml
 
       - name: Check Java and Gradle versions
         working-directory: back
