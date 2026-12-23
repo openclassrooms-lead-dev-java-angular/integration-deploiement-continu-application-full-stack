@@ -22,6 +22,9 @@ FROM eclipse-temurin:17-jre-jammy
 
 WORKDIR /app
 
+RUN mkdir -p /app/logs \
+    && chown 1001:1001 /app/logs
+
 # Compiled JAR copy
 COPY --from=build --chown=10001:10001 \
     /src/build/libs/microcrm.jar \
