@@ -125,3 +125,4 @@ jobs:
           projectBaseDir: front
           args: >
             -Dsonar.qualitygate.wait=true
+            -Dsonar.verbose=true
