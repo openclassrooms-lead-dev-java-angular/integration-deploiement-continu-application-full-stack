@@ -6,7 +6,6 @@ on:
       - main
       - develop
       - preprod
-      - feature/elk-monitoring
 
   pull_request:
     branches:
@@ -115,7 +114,8 @@ jobs:
             github.ref == 'refs/heads/ci/setup-github-actions' ||
             (
               github.ref == 'refs/heads/main' &&
-              needs.release.result == 'success'
+              needs.release.result == 'success' &&
+              needs.release.outputs.version != ''
             )
           )
         ) ||
