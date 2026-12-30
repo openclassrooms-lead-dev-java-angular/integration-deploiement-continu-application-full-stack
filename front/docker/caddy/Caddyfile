@@ -10,7 +10,7 @@ http://:80 {
   @api path /organizations* /persons* /profile* /actuator*
 
   handle @api {
-    reverse_proxy microcrm-back:8080
+    reverse_proxy {$BACKEND_URL:microcrm-back:8080}
   }
 
   # Serving the Angular application
