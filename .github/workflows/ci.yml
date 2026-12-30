@@ -288,3 +288,32 @@ jobs:
             "${RENDER_DEPLOY_HOOK}"
           
           echo "Render deployment hook successfully triggered."
+
+      - name: Deploy frontend to Render
+        if: >-
+          github.event_name == 'push' &&
+          github.ref == 'refs/heads/main' &&
+          needs.release.result == 'success' &&
+          needs.release.outputs.version != ''
+        env:
+          RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_FRONT_DEPLOY_HOOK }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          
+          if [[ -z "$RENDER_DEPLOY_HOOK" ]]; then
+            echo "::error::RENDER_FRONT_DEPLOY_HOOK is not configured."
+            exit 1
+          fi
+          
+          SHORT_SHA="${GITHUB_SHA::7}"
+          IMAGE="ghcr.io/${GITHUB_REPOSITORY}-front:sha-${SHORT_SHA}"
+          
+          echo "Triggering Render deployment with image: ${IMAGE}"
+          
+          curl --fail-with-body --silent --show-error \
+            --get \
+            --data-urlencode "imgURL=${IMAGE}" \
+            "${RENDER_DEPLOY_HOOK}"
+          
+          echo "Render frontend deployment hook successfully triggered."
